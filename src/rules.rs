@@ -69,7 +69,21 @@ const GAMEPLAY_NEUTRAL: &[&str] = &[
     "max-auto-save-chunks-per-tick",
     "merge-radius.exp",
     "spawn-limits.ambient",
+    "update-pathfinding-on-block-update",
+    "flush-regions-on-save",
+    "io-threads",
 ];
+
+pub fn is_documented_by_paper(file: &str, path: &str) -> bool {
+    match file {
+        "server.properties"
+        | "bukkit.yml"
+        | "config/paper-global.yml"
+        | "config/paper-world-defaults.yml" => true,
+        "spigot.yml" => !path.starts_with("world-settings"),
+        _ => false,
+    }
+}
 
 fn split_recommendation(rec: &str) -> (String, String) {
     match rec.split_once(" (") {
@@ -332,11 +346,20 @@ impl<'a> Ctx<'a> {
         match found {
             Some(x) => {
                 if bad(&x.value) {
+                    let source = if is_documented_by_paper(&x.file, &x.path) {
+                        ""
+                    } else {
+                        crate::i18n::t(
+                            " [guida community, non in doc Paper]",
+                            " [community guide, not in Paper docs]",
+                        )
+                    };
                     let text = tf!(
-                        "{} → consigliato {}",
-                        "{} → recommended {}",
+                        "{} → consigliato {}{}",
+                        "{} → recommended {}{}",
                         x.describe(),
-                        rec
+                        rec,
+                        source
                     );
                     self.changes.borrow_mut().push(ConfigChange::new(
                         &x.file,
@@ -368,6 +391,39 @@ impl<'a> Ctx<'a> {
                 }
             }
         }
+    }
+
+    fn sync_chunk_writes_applies(&self) -> bool {
+        let pm = self.p.meta.platform_metadata.clone().unwrap_or_default();
+        let name = format!("{} {}", pm.brand, pm.name).to_ascii_lowercase();
+        let paper_based = self.cfg.is_paper()
+            || self.cfg.is_purpur()
+            || self.cfg.is_pufferfish()
+            || ["paper", "purpur", "folia", "pufferfish", "canvas", "leaf"]
+                .iter()
+                .any(|n| name.contains(n));
+        if !paper_based {
+            return true;
+        }
+        self.p
+            .meta
+            .system_statistics
+            .as_ref()
+            .and_then(|s| s.java.as_ref())
+            .map(|j| {
+                j.vm_args
+                    .to_ascii_lowercase()
+                    .contains("enable-sync-chunk-writes=true")
+            })
+            .unwrap_or(false)
+    }
+
+    fn paper_global(&self, path: &str, rec: &str, bad: impl Fn(&Cfg) -> bool) -> Option<String> {
+        let found = self.cfg.paper_global(path);
+        if found.is_none() && !self.cfg.is_paper() && !self.cfg.is_empty() {
+            return None;
+        }
+        self.adv(found, "config/paper-global.yml", path, rec, bad)
     }
 
     fn paper(
@@ -1741,6 +1797,24 @@ fn category_rules(c: &Ctx, out: &mut Vec<Finding>) {
         let mut cfg: Vec<Option<String>> = Vec::new();
         match rule.cat {
             Cat::EntityTick | Cat::MobAi => {
+                cfg.push(c.paper(
+                    "entities.behavior.inactive-mob-goal-selector-throttle-rate",
+                    None,
+                    crate::i18n::t(
+                        "un numero di tick (doc Paper: valori più alti riducono il costo dei mob lontani; parti basso e verifica con un nuovo profilo)",
+                        "a number of ticks (Paper docs: higher values reduce the cost of distant mobs; start low and check with a new profile)",
+                    ),
+                    |v: &Cfg| v.num().is_none(),
+                ));
+                cfg.push(c.paper(
+                    "entities.behavior.zombies-target-turtle-eggs",
+                    None,
+                    crate::i18n::t(
+                        "false (doc Paper: zombie e piglin zombificati non cercano più le uova di tartaruga; le uova non vengono più calpestate)",
+                        "false (Paper docs: zombies and zombified piglins stop searching for turtle eggs; eggs are no longer trampled)",
+                    ),
+                    is_bool(true),
+                ));
                 cfg.push(c.spigot("entity-activation-range.animals", crate::i18n::t("16 (range 16-32; oltre il range gli animali tickano di rado: farm e recinti lontani dal giocatore rallentano)", "16 (range 16-32; beyond the range animals tick rarely: farms and pens far from the player slow down)"), gt(16.0)));
                 cfg.push(c.spigot(
                     "entity-activation-range.monsters",
@@ -1795,7 +1869,36 @@ fn category_rules(c: &Ctx, out: &mut Vec<Finding>) {
                     ));
                 }
             }
+            Cat::Pathfinding => {
+                cfg.push(c.paper(
+                    "misc.update-pathfinding-on-block-update",
+                    None,
+                    crate::i18n::t(
+                        "false (doc Paper: migliora molto le prestazioni con tante entità, farm automatiche o clock redstone, con effetti quasi impercettibili sul gioco)",
+                        "false (Paper docs: improves performance significantly with many entities, automated farms or redstone clocks, with almost no visible effect on gameplay)",
+                    ),
+                    is_bool(true),
+                ));
+                cfg.push(c.paper(
+                    "entities.behavior.zombies-target-turtle-eggs",
+                    None,
+                    crate::i18n::t(
+                        "false (doc Paper: zombie e piglin zombificati non cercano più le uova di tartaruga; le uova non vengono più calpestate)",
+                        "false (Paper docs: zombies and zombified piglins stop searching for turtle eggs; eggs are no longer trampled)",
+                    ),
+                    is_bool(true),
+                ));
+            }
             Cat::Villagers => {
+                cfg.push(c.paper(
+                    "misc.update-pathfinding-on-block-update",
+                    None,
+                    crate::i18n::t(
+                        "false (doc Paper: migliora molto le prestazioni con tante entità, farm automatiche o clock redstone, con effetti quasi impercettibili sul gioco)",
+                        "false (Paper docs: improves performance significantly with many entities, automated farms or redstone clocks, with almost no visible effect on gameplay)",
+                    ),
+                    is_bool(true),
+                ));
                 if c.cfg.is_purpur() {
                     cfg.push(c.adv(
                         c.cfg.get(
@@ -1899,6 +2002,14 @@ fn category_rules(c: &Ctx, out: &mut Vec<Finding>) {
                 cfg.push(c.spigot("mob-spawn-range", crate::i18n::t("6 (in chunk, non oltre simulation-distance; i mob nascono più vicini ai giocatori)", "6 (in chunks, not above simulation-distance; mobs spawn closer to players)"), gt(6.0)));
             }
             Cat::ChunkLoadSync | Cat::ChunkGen => {
+                cfg.push(c.paper_global(
+                    "chunk-system.io-threads",
+                    crate::i18n::t(
+                        "2 (doc Paper: con -1 si usa un solo thread per leggere e scrivere i chunk; il valore 2 è indicativo e non documentato, ha senso su SSD/NVMe con molti giocatori)",
+                        "2 (Paper docs: with -1 a single thread reads and writes chunks; the value 2 is indicative and undocumented, it makes sense on SSD/NVMe with many players)",
+                    ),
+                    lt(1.0),
+                ));
                 cfg.push(c.paper(
                     "chunks.prevent-moving-into-unloaded-chunks",
                     Some("prevent-moving-into-unloaded-chunks"),
@@ -1917,6 +2028,15 @@ fn category_rules(c: &Ctx, out: &mut Vec<Finding>) {
             }
             Cat::ChunkSave => {
                 cfg.push(c.paper(
+                    "chunks.flush-regions-on-save",
+                    None,
+                    crate::i18n::t(
+                        "false (doc Paper: forzare lo scarico su disco a ogni salvataggio può pesare sulle prestazioni)",
+                        "false (Paper docs: flushing to disk on every save can hurt performance)",
+                    ),
+                    is_bool(true),
+                ));
+                cfg.push(c.paper(
                     "chunks.max-auto-save-chunks-per-tick",
                     Some("max-auto-save-chunks-per-tick"),
                     crate::i18n::t(
@@ -1925,7 +2045,9 @@ fn category_rules(c: &Ctx, out: &mut Vec<Finding>) {
                     ),
                     gt(8.0),
                 ));
-                cfg.push(c.props("sync-chunk-writes", crate::i18n::t("false (rischio: con crash o blackout si perdono le ultime modifiche ai chunk; fai backup)", "false (risk: on a crash or power loss the latest chunk changes are lost; keep backups)"), is_bool(true)));
+                if c.sync_chunk_writes_applies() {
+                    cfg.push(c.props("sync-chunk-writes", crate::i18n::t("false (rischio: con crash o blackout si perdono le ultime modifiche ai chunk; fai backup)", "false (risk: on a crash or power loss the latest chunk changes are lost; keep backups)"), is_bool(true)));
+                }
             }
             Cat::ChunkSystem => {
                 cfg.push(c.props(
@@ -1969,7 +2091,12 @@ fn category_rules(c: &Ctx, out: &mut Vec<Finding>) {
             _ => {}
         }
         let cfg_lines: Vec<String> = cfg.into_iter().flatten().collect();
-        for s in rule.solutions.iter().map(|s| c.name_culprit(tr(*s), cs)) {
+        for s in rule
+            .solutions
+            .iter()
+            .map(|s| c.name_culprit(tr(*s), cs))
+            .filter(|s| c.sync_chunk_writes_applies() || !s.contains("sync-chunk-writes"))
+        {
             if !solutions.contains(&s) {
                 solutions.push(s);
             }
@@ -2570,7 +2697,7 @@ fn jvm_rules(
             } else {
                 "-XX:+UseZGC -XX:+ZGenerational"
             };
-            sol.push(tf!("Usa i flag di Aikar per G1 (docs.papermc.io → Aikar's flags; con heap oltre 12 GB usa la variante per heap grandi: G1NewSizePercent=40, G1MaxNewSizePercent=50, G1HeapRegionSize=16M, G1ReservePercent=15, InitiatingHeapOccupancyPercent=20). In alternativa ZGC ({}) ha pause quasi nulle ma consuma più CPU e RAM: conviene solo con Java 21+, heap ≥ 12 GB e core liberi", "Use Aikar's flags for G1 (docs.papermc.io → Aikar's flags; with a heap above 12 GB use the large-heap variant: G1NewSizePercent=40, G1MaxNewSizePercent=50, G1HeapRegionSize=16M, G1ReservePercent=15, InitiatingHeapOccupancyPercent=20). Alternatively ZGC ({}) has near-zero pauses but uses more CPU and RAM: only worth it with Java 21+, heap ≥ 12 GB and spare cores", zgc));
+            sol.push(tf!("Usa i flag di Aikar per G1 dalla pagina docs.papermc.io → Aikar's flags (-XX:G1NewSizePercent=30, -XX:G1MaxNewSizePercent=40, -XX:G1HeapRegionSize=8M, -XX:G1ReservePercent=20, -XX:InitiatingHeapOccupancyPercent=15 e gli altri elencati; la doc consiglia 6-10 GB di heap, oltre i rendimenti calano). ZGC ({}) è un'alternativa nostra, non documentata da Paper: pause quasi nulle ma più CPU e RAM, ha senso solo con Java 21+, heap ≥ 12 GB e core liberi", "Use Aikar's flags for G1 from docs.papermc.io → Aikar's flags (-XX:G1NewSizePercent=30, -XX:G1MaxNewSizePercent=40, -XX:G1HeapRegionSize=8M, -XX:G1ReservePercent=20, -XX:InitiatingHeapOccupancyPercent=15 and the others listed; the docs recommend 6-10 GB of heap, beyond that returns diminish). ZGC ({}) is our own alternative, not documented by Paper: near-zero pauses but more CPU and RAM, only worth it with Java 21+, heap ≥ 12 GB and spare cores", zgc));
             bump(Severity::Basso, &mut worst);
         }
         Some("ZGC") if matches!(major, Some(21 | 22)) && !args.raw.contains("+ZGenerational") => {
@@ -2863,14 +2990,16 @@ fn config_rules(c: &Ctx, out: &mut Vec<Finding>) {
         return;
     }
     let mut items: Vec<Option<String>> = Vec::new();
-    items.push(c.props(
-        "sync-chunk-writes",
-        crate::i18n::t(
-            "false (le scritture sincrone bloccano il salvataggio; rischio: con crash o blackout si perdono le ultime modifiche ai chunk)",
-            "false (synchronous writes stall saving; risk: on a crash or power loss the latest chunk changes are lost)",
-        ),
-        is_bool(true),
-    ));
+    if c.sync_chunk_writes_applies() {
+        items.push(c.props(
+            "sync-chunk-writes",
+            crate::i18n::t(
+                "false (le scritture sincrone bloccano il salvataggio; rischio: con crash o blackout si perdono le ultime modifiche ai chunk)",
+                "false (synchronous writes stall saving; risk: on a crash or power loss the latest chunk changes are lost)",
+            ),
+            is_bool(true),
+        ));
+    }
     items.push(c.props(
         "view-distance",
         crate::i18n::t(

@@ -2,6 +2,21 @@
 
 ## Non ancora rilasciato
 
+### Consigli di configurazione verificati sulla documentazione di Paper
+- `sync-chunk-writes=false` non viene più consigliato su Paper: la documentazione dice che non ha
+  effetto, a meno che sia attiva anche la system property `paper.enable-sync-chunk-writes`.
+- Flag di Aikar allineati alla pagina attuale (G1NewSizePercent=30, G1MaxNewSizePercent=40,
+  G1HeapRegionSize=8M, G1ReservePercent=20, InitiatingHeapOccupancyPercent=15); tolta la variante
+  «per heap oltre 12 GB», che non è più nella documentazione. ZGC resta come alternativa, indicata
+  come non documentata da Paper.
+- Nuovi consigli presenti nella documentazione: `misc.update-pathfinding-on-block-update`,
+  `entities.behavior.inactive-mob-goal-selector-throttle-rate`,
+  `entities.behavior.zombies-target-turtle-eggs`, `chunks.flush-regions-on-save` e
+  `chunk-system.io-threads`. Compaiono solo se la chiave esiste nel file del profilo, quindi non
+  vengono proposti su versioni che non la conoscono.
+- Ogni impostazione non documentata da Paper (activation range, tracking range, merge-radius e le
+  altre di `spigot.yml`, Purpur, Pufferfish) è marcata «guida community» nel report e nel `.txt`.
+
 ### Rifinitura
 - Corretto un blocco del server: con più richieste insieme (pagina e caratteri) alcune restavano in
   attesa e la pagina non finiva di caricarsi. Risposte più rapide sulle connessioni riutilizzate.

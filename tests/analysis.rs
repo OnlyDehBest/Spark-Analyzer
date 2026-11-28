@@ -193,10 +193,12 @@ fn findings_cover_main_causes() {
         .iter()
         .find(|f| f.area == "Configurazione")
         .unwrap();
+    assert!(!cfg.solutions.is_empty());
     assert!(
-        cfg.solutions
+        !cfg.solutions
             .iter()
-            .any(|s| s.contains("sync-chunk-writes"))
+            .any(|s| s.contains("sync-chunk-writes")),
+        "sync-chunk-writes non ha effetto su Paper"
     );
     let jvm = r
         .findings
@@ -753,4 +755,27 @@ fn html_diagnosis_merges_duplicates_and_keeps_spikes_visible() {
     assert!(visible.contains("Accesso a database sincrono sul main thread"));
     assert!(visible.contains("Caricamento di chunk sincrono sul main thread"));
     assert!(!html.contains("valuta un'alternativa più leggera"));
+}
+
+#[test]
+fn aikar_advice_matches_current_paper_docs() {
+    let r = build();
+    let jvm = r
+        .findings
+        .iter()
+        .find(|f| f.area == "JVM / Macchina")
+        .unwrap();
+    let flags = jvm
+        .solutions
+        .iter()
+        .find(|s| s.contains("flag di Aikar"))
+        .expect("manca il consiglio sui flag di Aikar");
+    assert!(flags.contains("G1NewSizePercent=30"));
+    assert!(flags.contains("G1MaxNewSizePercent=40"));
+    assert!(flags.contains("G1HeapRegionSize=8M"));
+    assert!(flags.contains("G1ReservePercent=20"));
+    assert!(flags.contains("InitiatingHeapOccupancyPercent=15"));
+    assert!(!flags.contains("G1HeapRegionSize=16M"));
+    assert!(!flags.contains("oltre 12 GB usa la variante"));
+    assert!(flags.contains("non documentata da Paper"));
 }

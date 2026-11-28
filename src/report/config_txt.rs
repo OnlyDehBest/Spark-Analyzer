@@ -53,6 +53,17 @@ fn write_change(o: &mut String, c: &ConfigChange) {
     if !c.note.is_empty() {
         let _ = writeln!(o, "    {}    {}", t("nota:", "note:"), c.note);
     }
+    if !crate::rules::is_documented_by_paper(&c.file, &c.path) {
+        let _ = writeln!(
+            o,
+            "    {}  {}",
+            t("fonte:", "source:"),
+            t(
+                "guida community, non documentato da Paper",
+                "community guide, not documented by Paper"
+            )
+        );
+    }
     let _ = writeln!(o);
 }
 
