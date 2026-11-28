@@ -827,6 +827,88 @@ fn alloc_html(al: &crate::alloc::AllocReport) -> String {
     b
 }
 
+const CONFIG_ITEMS_SHOWN: usize = 3;
+
+fn finding_html(f: &Finding, hide: &str, gain_factor: Option<f64>) -> String {
+    let mut b = String::new();
+    let impact = if f.impact_pct > 0.0 {
+        let gain = gain_factor
+            .map(|k| f.impact_pct * k)
+            .filter(|ms| *ms >= 0.1)
+            .map(|ms| format!(r#"<span class="gain">≈ {ms:.1} ms/tick</span>"#))
+            .unwrap_or_default();
+        format!(r#"<span class="imp">{}</span>{gain}"#, pvh(f.impact_pct))
+    } else {
+        String::new()
+    };
+    let first_action = f
+        .solutions
+        .first()
+        .and_then(|s| s.lines().next())
+        .map(|s| s.trim_end_matches(':').trim())
+        .filter(|s| !s.is_empty())
+        .map(|s| format!(r#"<span class="fa"><b>→</b> {}</span>"#, pv_html(&esc(s))))
+        .unwrap_or_default();
+    let _ = write!(
+        b,
+        r#"<details class="finding {}{hide}"><summary><span class="sev">{}</span><span class="ft">{}</span><span class="area">{}</span>{impact}{first_action}</summary><div class="fb">"#,
+        sev_class(f.severity),
+        f.severity.label(),
+        esc(&f.title),
+        esc(&f.area)
+    );
+    if !f.evidence.is_empty() {
+        b.push_str("<ul class=\"ev\">");
+        for e in &f.evidence {
+            let _ = write!(b, "<li>{}</li>", pv_html(&esc(e)));
+        }
+        b.push_str("</ul>");
+    }
+    if !f.culprits.is_empty() {
+        let _ = write!(
+            b,
+            r#"<p class="cul"><b>Responsabili:</b> {}</p>"#,
+            pv_html(&esc(&f.culprits.join(", ")))
+        );
+    }
+    if !f.explanation.is_empty() {
+        let _ = write!(b, r#"<p class="why">{}</p>"#, esc(&f.explanation));
+    }
+    if !f.solutions.is_empty() {
+        b.push_str("<h4>Cosa fare</h4><ol class=\"sol\">");
+        for s in &f.solutions {
+            if let Some((head, rest)) = s.split_once("\n    - ") {
+                let all: Vec<&str> = rest.split("\n    - ").collect();
+                let shown = if all.len() > CONFIG_ITEMS_SHOWN + 1 {
+                    CONFIG_ITEMS_SHOWN
+                } else {
+                    all.len()
+                };
+                let mut items: Vec<String> = all[..shown]
+                    .iter()
+                    .map(|x| format!("<li><code>{}</code></li>", esc(x)))
+                    .collect();
+                if shown < all.len() {
+                    items.push(format!(
+                        "<li class=\"dim\">{}</li>",
+                        esc(&tf!(
+                            "… e altre {} (elenco completo nel .txt delle configurazioni)",
+                            "… and {} more (full list in the settings .txt)",
+                            all.len() - shown
+                        ))
+                    ));
+                }
+                let _ = write!(b, "<li>{}<ul>{}</ul></li>", esc(head), items.join(""));
+            } else {
+                let _ = write!(b, "<li>{}</li>", esc(s));
+            }
+        }
+        b.push_str("</ol>");
+    }
+    b.push_str("</div></details>");
+    b
+}
+
 pub fn render(r: &Report) -> String {
     let m = &r.meta;
     let a = &r.analysis;
@@ -1102,81 +1184,35 @@ pub fn render(r: &Report) -> String {
             r#"<div class="filters"><label><input type="checkbox" id="showinfo"> mostra anche le note informative ({hidable})</label></div>"#
         );
     }
-    let is_note = |f: &&Finding| {
-        f.severity == Severity::Info && f.area != crate::i18n::t("Panoramica", "Overview")
+    let curated = super::curate::curate(&r.findings);
+    let gain_factor = if a.unit == "ms" {
+        a.main.busy_per_tick.map(|bt| bt / 100.0)
+    } else {
+        None
     };
-    let mut notes_open = false;
-    // le note informative stanno tutte in fondo, in un gruppo con titolo: mostrarle si vede subito
-    for f in r
-        .findings
-        .iter()
-        .filter(|f| !is_note(f))
-        .chain(r.findings.iter().filter(is_note))
-    {
-        let hide = if is_note(&f) { " hidable" } else { "" };
-        if is_note(&f) && !notes_open {
-            notes_open = true;
-            let _ = write!(
-                b,
-                r#"<div class="infonotes" id="infonotes"><h3>Note informative ({hidable})</h3>"#
-            );
-        }
-        let impact = if f.impact_pct > 0.0 {
-            format!(r#"<span class="imp">{}</span>"#, pvh(f.impact_pct))
-        } else {
-            String::new()
-        };
-        let first_action = f
-            .solutions
-            .first()
-            .and_then(|s| s.lines().next())
-            .map(|s| s.trim_end_matches(':').trim())
-            .filter(|s| !s.is_empty())
-            .map(|s| format!(r#"<span class="fa"><b>→</b> {}</span>"#, pv_html(&esc(s))))
-            .unwrap_or_default();
+    for f in &curated.main {
+        b.push_str(&finding_html(f, "", gain_factor));
+    }
+    if !curated.minor.is_empty() {
         let _ = write!(
             b,
-            r#"<details class="finding {}{hide}"><summary><span class="sev">{}</span><span class="ft">{}</span><span class="area">{}</span>{impact}{first_action}</summary><div class="fb">"#,
-            sev_class(f.severity),
-            f.severity.label(),
-            esc(&f.title),
-            esc(&f.area)
+            r#"<details class="minorgrp"><summary>{} ({})</summary>"#,
+            crate::i18n::t("Altri problemi minori", "Other minor issues"),
+            curated.minor.len()
         );
-        if !f.evidence.is_empty() {
-            b.push_str("<ul class=\"ev\">");
-            for e in &f.evidence {
-                let _ = write!(b, "<li>{}</li>", pv_html(&esc(e)));
-            }
-            b.push_str("</ul>");
+        for f in &curated.minor {
+            b.push_str(&finding_html(f, "", gain_factor));
         }
-        if !f.culprits.is_empty() {
-            let _ = write!(
-                b,
-                r#"<p class="cul"><b>Responsabili:</b> {}</p>"#,
-                pv_html(&esc(&f.culprits.join(", ")))
-            );
-        }
-        if !f.explanation.is_empty() {
-            let _ = write!(b, r#"<p class="why">{}</p>"#, esc(&f.explanation));
-        }
-        if !f.solutions.is_empty() {
-            b.push_str("<h4>Cosa fare</h4><ol class=\"sol\">");
-            for s in &f.solutions {
-                if let Some((head, rest)) = s.split_once("\n    - ") {
-                    let items: Vec<String> = std::iter::once(rest)
-                        .flat_map(|r| r.split("\n    - "))
-                        .map(|x| format!("<li><code>{}</code></li>", esc(x)))
-                        .collect();
-                    let _ = write!(b, "<li>{}<ul>{}</ul></li>", esc(head), items.join(""));
-                } else {
-                    let _ = write!(b, "<li>{}</li>", esc(s));
-                }
-            }
-            b.push_str("</ol>");
-        }
-        b.push_str("</div></details>");
+        b.push_str("</details>");
     }
-    if notes_open {
+    if !curated.notes.is_empty() {
+        let _ = write!(
+            b,
+            r#"<div class="infonotes" id="infonotes"><h3>Note informative ({hidable})</h3>"#
+        );
+        for f in &curated.notes {
+            b.push_str(&finding_html(f, " hidable", gain_factor));
+        }
         b.push_str("</div>");
     }
     b.push_str("</section>");
@@ -1777,6 +1813,8 @@ h1{font-size:36px;font-weight:700;letter-spacing:-.025em}.sub{font-size:15px;mar
 .panel{border-radius:18px;padding:18px 20px;background:var(--card);border-color:var(--line)}
 h2{font-size:16px;font-weight:600;letter-spacing:-.01em}.hi{color:var(--muted)}
 .finding{border-radius:12px;background:var(--card2);border-color:var(--line);border-left-width:3px}
+.gain{font:600 11px var(--mono,ui-monospace,monospace);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.minorgrp{margin:14px 0}.minorgrp>summary{cursor:pointer;padding:8px 2px;color:var(--muted);font-weight:600;font-size:13px}
 .sev{border-radius:6px;font-size:10px;padding:3px 7px}
 .area{border-radius:6px;text-transform:none;letter-spacing:0;font-size:11px}
 th{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500;color:var(--muted);padding:12px 14px}td{padding:11px 14px;border-color:var(--line)}

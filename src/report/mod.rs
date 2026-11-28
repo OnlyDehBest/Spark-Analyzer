@@ -2,6 +2,7 @@ pub mod chrono;
 #[cfg(feature = "cli")]
 pub mod cli;
 pub mod config_txt;
+pub mod curate;
 pub mod heapdiff_html;
 pub mod html;
 pub mod localize;
