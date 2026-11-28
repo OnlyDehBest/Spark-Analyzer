@@ -737,3 +737,20 @@ fn spike_chronology_names_the_recurring_culprit() {
     let end = html.find(r#"class="ev end""#).expect("riepilogo finale");
     assert!(html[end..].contains(top.as_str()));
 }
+
+#[test]
+fn html_diagnosis_merges_duplicates_and_keeps_spikes_visible() {
+    let r = build();
+    let html = report::html::render(&r);
+    assert!(!html.contains("EconomyShop 2.4.1 pesa sul main thread"));
+    assert!(!html.contains("WildTeleport 1.3 pesa sul main thread"));
+    let (visible, folded) = match html.split_once(r#"<details class="minorgrp">"#) {
+        Some((v, f)) => (v, f),
+        None => (html.as_str(), ""),
+    };
+    assert!(visible.contains("finestre su"));
+    assert!(!folded.contains("finestre su"));
+    assert!(visible.contains("Accesso a database sincrono sul main thread"));
+    assert!(visible.contains("Caricamento di chunk sincrono sul main thread"));
+    assert!(!html.contains("valuta un'alternativa più leggera"));
+}
