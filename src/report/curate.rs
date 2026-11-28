@@ -1,10 +1,7 @@
 use crate::rules::{Finding, Severity};
 
-pub const MAIN_LIMIT: usize = 5;
-
 pub struct Curated {
     pub main: Vec<Finding>,
-    pub minor: Vec<Finding>,
     pub notes: Vec<Finding>,
 }
 
@@ -88,24 +85,11 @@ fn strip_generic(f: &mut Finding) {
     }
 }
 
-fn priority(f: &Finding) -> f64 {
-    let weight = match f.severity {
-        Severity::Critico => 2.0,
-        Severity::Alto => 1.5,
-        _ => 1.0,
-    };
-    if f.impact_pct > 0.0 {
-        return f.impact_pct * weight;
-    }
-    if is_spike(f) {
-        return 10.0;
-    }
-    match f.severity {
-        Severity::Critico => 12.0,
-        Severity::Alto => 8.0,
-        Severity::Medio => 4.0,
-        _ => 0.5,
-    }
+fn consumption_order(a: &Finding, b: &Finding) -> std::cmp::Ordering {
+    a.severity
+        .cmp(&b.severity)
+        .then(is_spike(b).cmp(&is_spike(a)))
+        .then(b.impact_pct.total_cmp(&a.impact_pct))
 }
 
 pub fn curate(findings: &[Finding]) -> Curated {
@@ -152,19 +136,10 @@ pub fn curate(findings: &[Finding]) -> Curated {
     for p in primaries.iter_mut() {
         strip_generic(p);
     }
-    primaries.sort_by(|a, b| priority(b).total_cmp(&priority(a)));
+    primaries.sort_by(consumption_order);
     let mut main = overview;
-    let mut minor: Vec<Finding> = Vec::new();
-    let mut shown = 0usize;
-    for f in primaries {
-        if shown < MAIN_LIMIT || f.severity == Severity::Critico || is_spike(&f) {
-            shown += 1;
-            main.push(f);
-        } else {
-            minor.push(f);
-        }
-    }
-    Curated { main, minor, notes }
+    main.extend(primaries);
+    Curated { main, notes }
 }
 
 #[cfg(test)]
@@ -205,16 +180,49 @@ mod tests {
     }
 
     #[test]
-    fn higher_impact_outranks_lower_severity_label() {
+    fn severity_comes_before_consumption() {
         let c = curate(&[
-            finding(Severity::Critico, "Main thread", "small critical", 2.5, &[]),
             finding(Severity::Medio, "Main thread", "big medium", 9.5, &[]),
+            finding(Severity::Critico, "Main thread", "small critical", 2.5, &[]),
+            finding(Severity::Basso, "Main thread", "huge low", 40.0, &[]),
         ]);
-        assert_eq!(titles(&c.main), ["big medium", "small critical"]);
+        assert_eq!(
+            titles(&c.main),
+            ["small critical", "big medium", "huge low"]
+        );
     }
 
     #[test]
-    fn overview_stays_first_and_is_not_counted_in_the_limit() {
+    fn same_severity_is_ordered_by_consumption_descending() {
+        let c = curate(&[
+            finding(Severity::Medio, "Main thread", "m3", 3.0, &[]),
+            finding(Severity::Medio, "Main thread", "m9", 9.5, &[]),
+            finding(Severity::Medio, "Main thread", "m6", 6.0, &[]),
+        ]);
+        assert_eq!(titles(&c.main), ["m9", "m6", "m3"]);
+    }
+
+    #[test]
+    fn findings_without_measured_impact_follow_measured_ones_of_the_same_severity() {
+        let c = curate(&[
+            finding(Severity::Alto, "JVM / Macchina", "jvm", 0.0, &[]),
+            finding(Severity::Alto, "Main thread", "measured", 3.0, &[]),
+        ]);
+        assert_eq!(titles(&c.main), ["measured", "jvm"]);
+    }
+
+    #[test]
+    fn lag_spike_leads_its_severity_tier() {
+        let c = curate(&[
+            finding(Severity::Medio, "Main thread", "big medium", 9.5, &[]),
+            spike(),
+            finding(Severity::Alto, "Main thread", "alto", 1.0, &[]),
+        ]);
+        assert_eq!(titles(&c.main), ["alto", "spikes", "big medium"]);
+    }
+
+    #[test]
+    fn overview_stays_first() {
         let overview = finding(
             Severity::Info,
             crate::i18n::t("Panoramica", "Overview"),
@@ -222,83 +230,28 @@ mod tests {
             0.0,
             &[],
         );
-        let mut v = vec![overview];
-        for i in 0..MAIN_LIMIT {
-            v.push(finding(
-                Severity::Medio,
-                "Main thread",
-                &format!("m{i}"),
-                10.0 - i as f64,
-                &[],
-            ));
-        }
-        let c = curate(&v);
-        assert_eq!(c.main.len(), MAIN_LIMIT + 1);
-        assert_eq!(c.main[0].title, "overview");
-        assert!(c.minor.is_empty());
-    }
-
-    #[test]
-    fn only_the_top_findings_stay_visible() {
-        let mut v = Vec::new();
-        for i in 0..(MAIN_LIMIT + 3) {
-            v.push(finding(
-                Severity::Medio,
-                "Main thread",
-                &format!("m{i}"),
-                20.0 - i as f64,
-                &[],
-            ));
-        }
-        let c = curate(&v);
-        assert_eq!(c.main.len(), MAIN_LIMIT);
-        assert_eq!(c.minor.len(), 3);
-        assert_eq!(c.minor[0].title, "m5");
-    }
-
-    #[test]
-    fn critical_findings_are_never_folded_away() {
-        let mut v = Vec::new();
-        for i in 0..MAIN_LIMIT {
-            v.push(finding(
-                Severity::Medio,
-                "Main thread",
-                &format!("m{i}"),
-                30.0 - i as f64,
-                &[],
-            ));
-        }
-        v.push(finding(Severity::Critico, "Main thread", "crit", 0.6, &[]));
-        let c = curate(&v);
-        assert!(titles(&c.main).contains(&"crit"));
-        assert!(!titles(&c.minor).contains(&"crit"));
-    }
-
-    #[test]
-    fn lag_spike_finding_is_never_folded_away() {
-        let mut v = Vec::new();
-        for i in 0..(MAIN_LIMIT + 2) {
-            v.push(finding(
-                Severity::Medio,
-                "Main thread",
-                &format!("m{i}"),
-                40.0 - i as f64,
-                &[],
-            ));
-        }
-        v.push(spike());
-        let c = curate(&v);
-        assert!(titles(&c.main).contains(&"spikes"));
-        assert!(!titles(&c.minor).contains(&"spikes"));
-    }
-
-    #[test]
-    fn lag_spike_ranks_above_high_severity_without_impact() {
         let c = curate(&[
-            finding(Severity::Alto, "JVM / Macchina", "jvm", 0.0, &[]),
-            spike(),
+            finding(Severity::Critico, "Main thread", "crit", 5.0, &[]),
+            overview,
         ]);
-        assert_eq!(titles(&c.main), ["spikes", "jvm"]);
+        assert_eq!(titles(&c.main), ["overview", "crit"]);
+    }
+
+    #[test]
+    fn every_finding_is_kept_visible() {
+        let mut v = Vec::new();
+        for i in 0..12 {
+            v.push(finding(
+                Severity::Basso,
+                "Main thread",
+                &format!("b{i}"),
+                i as f64,
+                &[],
+            ));
+        }
+        let c = curate(&v);
+        assert_eq!(c.main.len(), 12);
+        assert_eq!(c.main[0].title, "b11");
     }
 
     #[test]

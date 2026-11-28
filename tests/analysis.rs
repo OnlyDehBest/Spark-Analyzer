@@ -741,20 +741,31 @@ fn spike_chronology_names_the_recurring_culprit() {
 }
 
 #[test]
-fn html_diagnosis_merges_duplicates_and_keeps_spikes_visible() {
+fn html_diagnosis_lists_everything_by_severity_then_consumption() {
     let r = build();
     let html = report::html::render(&r);
+    assert!(!html.contains("minorgrp"));
     assert!(!html.contains("EconomyShop 2.4.1 pesa sul main thread"));
     assert!(!html.contains("WildTeleport 1.3 pesa sul main thread"));
-    let (visible, folded) = match html.split_once(r#"<details class="minorgrp">"#) {
-        Some((v, f)) => (v, f),
-        None => (html.as_str(), ""),
-    };
-    assert!(visible.contains("finestre su"));
-    assert!(!folded.contains("finestre su"));
-    assert!(visible.contains("Accesso a database sincrono sul main thread"));
-    assert!(visible.contains("Caricamento di chunk sincrono sul main thread"));
     assert!(!html.contains("valuta un'alternativa più leggera"));
+    let at = |needle: &str| {
+        html.find(needle)
+            .unwrap_or_else(|| panic!("manca nel report: {needle}"))
+    };
+    let order = [
+        at("Accesso a database sincrono sul main thread"),
+        at("Caricamento di chunk sincrono sul main thread"),
+        at("JVM, memoria e CPU da rivedere"),
+        at("finestre su"),
+        at("intelligenza artificiale dei mob"),
+        at("Gli hopper consumano molto tempo"),
+        at("Villager e POI pesanti"),
+        at("Salvataggio dei chunk / autosave pesante"),
+    ];
+    assert!(
+        order.windows(2).all(|w| w[0] < w[1]),
+        "ordine delle card: {order:?}"
+    );
 }
 
 #[test]

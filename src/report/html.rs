@@ -1193,18 +1193,6 @@ pub fn render(r: &Report) -> String {
     for f in &curated.main {
         b.push_str(&finding_html(f, "", gain_factor));
     }
-    if !curated.minor.is_empty() {
-        let _ = write!(
-            b,
-            r#"<details class="minorgrp"><summary>{} ({})</summary>"#,
-            crate::i18n::t("Altri problemi minori", "Other minor issues"),
-            curated.minor.len()
-        );
-        for f in &curated.minor {
-            b.push_str(&finding_html(f, "", gain_factor));
-        }
-        b.push_str("</details>");
-    }
     if !curated.notes.is_empty() {
         let _ = write!(
             b,
@@ -1814,7 +1802,6 @@ h1{font-size:36px;font-weight:700;letter-spacing:-.025em}.sub{font-size:15px;mar
 h2{font-size:16px;font-weight:600;letter-spacing:-.01em}.hi{color:var(--muted)}
 .finding{border-radius:12px;background:var(--card2);border-color:var(--line);border-left-width:3px}
 .gain{font:600 11px var(--mono,ui-monospace,monospace);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
-.minorgrp{margin:14px 0}.minorgrp>summary{cursor:pointer;padding:8px 2px;color:var(--muted);font-weight:600;font-size:13px}
 .sev{border-radius:6px;font-size:10px;padding:3px 7px}
 .area{border-radius:6px;text-transform:none;letter-spacing:0;font-size:11px}
 th{text-transform:none;letter-spacing:0;font-size:12px;font-weight:500;color:var(--muted);padding:12px 14px}td{padding:11px 14px;border-color:var(--line)}

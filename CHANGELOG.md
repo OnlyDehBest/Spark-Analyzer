@@ -2,6 +2,15 @@
 
 ## Non ancora rilasciato
 
+### Diagnosi più leggibile
+- Tutti i problemi sono elencati in un'unica lista, in ordine di gravità (critico, alto, medio, basso)
+  e, a parità di gravità, per consumo decrescente. I picchi di lag stanno in testa al loro gruppo.
+- Una causa non compare più due o tre volte: il finding del plugin che ripete la stessa percentuale
+  e lo stesso responsabile di una categoria viene fuso nella categoria, con il suo consiglio specifico.
+- Tolti i consigli generici («aggiorna il plugin», «valuta un'alternativa») quando ne esiste uno
+  specifico; al massimo 3 impostazioni elencate nella card, il resto nel file .txt.
+- Accanto alla percentuale, una stima del recupero massimo in ms/tick.
+
 ### Consigli di configurazione verificati sulla documentazione di Paper
 - `sync-chunk-writes=false` non viene più consigliato su Paper: la documentazione dice che non ha
   effetto, a meno che sia attiva anche la system property `paper.enable-sync-chunk-writes`.
