@@ -10,6 +10,7 @@
 - Tolti i consigli generici («aggiorna il plugin», «valuta un'alternativa») quando ne esiste uno
   specifico; al massimo 3 impostazioni elencate nella card, il resto nel file .txt.
 - Accanto alla percentuale, una stima del recupero massimo in ms/tick.
+- Pulsante «Espandi tutto / Comprimi tutto» sopra la lista: il testo segue lo stato reale delle card.
 
 ### Consigli di configurazione verificati sulla documentazione di Paper
 - `sync-chunk-writes=false` non viene più consigliato su Paper: la documentazione dice che non ha

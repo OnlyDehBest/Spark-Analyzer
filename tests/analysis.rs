@@ -790,3 +790,26 @@ fn aikar_advice_matches_current_paper_docs() {
     assert!(!flags.contains("oltre 12 GB usa la variante"));
     assert!(flags.contains("non documentata da Paper"));
 }
+
+#[test]
+fn diagnosis_has_expand_collapse_all_button_in_both_languages() {
+    let html = report::html::render(&build());
+    assert!(html.contains(r#"id="fexp""#));
+    assert!(html.contains(r#"data-expand="Espandi tutto""#));
+    assert!(html.contains(r#"data-collapse="Comprimi tutto""#));
+    assert!(html.contains("getElementById('fexp')"));
+    let _g = sparkscope::i18n::scoped(sparkscope::i18n::Lang::En);
+    let html = report::html::render(&build());
+    assert!(html.contains(r#"data-expand="Expand all""#));
+    assert!(html.contains(r#"data-collapse="Collapse all""#));
+    assert!(!html.contains("Espandi tutto"));
+}
+
+#[test]
+fn expand_collapse_button_sits_before_the_first_finding() {
+    let html = report::html::render(&build());
+    let button = html.find(r#"id="fexp""#).unwrap();
+    let first = html.find(r#"<details class="finding"#).unwrap();
+    let section = html.find(r#"<section id="diagnosi""#).unwrap();
+    assert!(section < button && button < first);
+}
