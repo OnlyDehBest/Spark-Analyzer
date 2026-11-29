@@ -866,6 +866,7 @@ function piece(a,b){var s=f.slice(a,b);return gz?new Response(s.stream().pipeThr
 function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
 async function put(a,b){for(var k=0;;k++){var t=Date.now(),r=null,x;try{var p=await piece(a,b);r=await fetch('/api/upload/chunk?id='+id+'&off='+a+'&end='+b+'&len='+p.size+'&'+LQ,{method:'POST',body:p})}catch(e){x=e}
 if(r&&r.status===413){if(b-a<=MINCH)throw new Error(M.proxyLimit.replace('{s}',413));var n=Math.max(MINCH,Math.floor((b-a)/4));CAP=Math.min(CAP,n);CH=Math.min(CH,n);chSet(CAP);for(var y=a;y<b;y+=n)await put(y,Math.min(b,y+n));return}
+if(!r&&k>=1&&b-a>MINCH){var n=Math.max(MINCH,Math.floor((b-a)/4));CAP=Math.min(CAP,n);CH=Math.min(CH,n);for(var y=a;y<b;y+=n)await put(y,Math.min(b,y+n));return}
 if(r&&r.status!==408&&r.status!==429&&r.status<500){var j=await body(r);if(j.error)throw new Error(j.error);var dt=(Date.now()-t)/1000;if(dt>12)CH=Math.max(MINCH,Math.floor(CH/2));else if(dt<3&&CH*2<=CAP)CH*=2;return}
 if(k>=5)throw r?new Error(M.badReply.replace('{s}',r.status)):x;CH=Math.max(MINCH,Math.floor(CH/2));await wait(1000*Math.pow(2,k))}}
 function moved(n){sent+=n;prog(sent,f.size,sent/Math.max(.001,(Date.now()-t0)/1000))}
