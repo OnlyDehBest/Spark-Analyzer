@@ -773,11 +773,11 @@ fn html_diagnosis_shows_consumers_first_and_folds_the_rest() {
         at("Accesso a database sincrono sul main thread"),
         at("Caricamento di chunk sincrono sul main thread"),
         at("finestre su"),
+        at("JVM, memoria e CPU da rivedere"),
         at("intelligenza artificiale dei mob"),
         at("Gli hopper consumano molto tempo"),
         at("Villager e POI pesanti"),
         at("Salvataggio dei chunk / autosave pesante"),
-        at("JVM, memoria e CPU da rivedere"),
     ];
     assert!(
         order.windows(2).all(|w| w[0] < w[1]),

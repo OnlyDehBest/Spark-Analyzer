@@ -185,7 +185,11 @@ pub fn print(r: &Report, o: &CliOptions) {
     let mut shown = 0;
     let view = super::curate::view(&r.findings, o.all);
     let list: Vec<crate::rules::Finding> = if o.all {
-        r.findings.clone()
+        r.findings
+            .iter()
+            .filter(|f| !super::curate::is_redundant_overview(f))
+            .cloned()
+            .collect()
     } else {
         view.shown.clone()
     };

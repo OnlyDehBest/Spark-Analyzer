@@ -662,7 +662,9 @@ pub fn analyze(p: &Profile) -> Analysis {
         .iter()
         .map(|(c, a)| {
             let owners = stats(cat_owner_g.remove(c).unwrap_or_default(), 5, snames);
-            let ms = stats(cat_method_g.remove(c).unwrap_or_default(), 6, mnames);
+            let mut cm = cat_method_g.remove(c).unwrap_or_default();
+            cm.retain(|(m, _)| !patterns::is_native_frame(&mnames[*m as usize]));
+            let ms = stats(cm, 6, mnames);
             let example_stack = cat_entry_best
                 .get(c)
                 .map(|(nid, _)| example_stack(thread, *nid))
@@ -797,7 +799,11 @@ pub fn analyze(p: &Profile) -> Analysis {
         incl_pct: pct(incl_time),
     };
     let method_list: Vec<MethodStat> = top_k(
-        method_self.iter().map(|(m, a)| (*m, a.total)).collect(),
+        method_self
+            .iter()
+            .filter(|(m, _)| !patterns::is_native_frame(mstr(*m)))
+            .map(|(m, a)| (*m, a.total))
+            .collect(),
         80,
         |a, b| by_time(a, b, mnames),
     )
@@ -807,7 +813,7 @@ pub fn analyze(p: &Profile) -> Analysis {
     let incl_list: Vec<MethodStat> = top_k(
         method_incl
             .iter()
-            .filter(|(_, it)| pct(**it) < 99.5)
+            .filter(|(m, it)| pct(**it) < 99.5 && !patterns::is_native_frame(mstr(*m)))
             .map(|(m, it)| (*m, *it))
             .collect(),
         60,
@@ -865,6 +871,7 @@ pub fn analyze(p: &Profile) -> Analysis {
             owner: o.map(name_of),
             frames: compress_path(thread, *id),
         })
+        .filter(|h| !h.frames.is_empty())
         .collect();
 
     let main = MainStats {
@@ -971,13 +978,21 @@ fn compress_path(thread: &Thread, id: u32) -> Vec<String> {
     let labels: Vec<String> = path.iter().map(|n| thread.node(*n).short_label()).collect();
     let full: Vec<String> = path.iter().map(|n| thread.node(*n).label()).collect();
     let mut out: Vec<String> = Vec::new();
+    // I frame nativi in fondo (JVM/libc) non dicono dove agire: il percorso finisce all'ultimo frame Java.
+    let end = full
+        .iter()
+        .rposition(|n| !patterns::is_native_frame(n))
+        .map_or(0, |i| i + 1);
+    if end == 0 {
+        return out;
+    }
     let keep_tail = 14usize;
-    let start = labels.len().saturating_sub(keep_tail);
+    let start = end.saturating_sub(keep_tail);
     if start > 0 {
         out.push(tf!("… ({} frame sopra)", "… ({} frames above)", start));
     }
-    for i in start..labels.len() {
-        if i + 3 < labels.len() && is_noise_frame(&full[i]) {
+    for i in start..end {
+        if i + 3 < end && is_noise_frame(&full[i]) {
             continue;
         }
         out.push(labels[i].clone());

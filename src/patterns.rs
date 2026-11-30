@@ -1118,6 +1118,13 @@ pub fn block_entity_type(node: &Node) -> Option<String> {
     Some(simple.to_string())
 }
 
+/// Frame interni della JVM o del sistema (`native.itable stub`, `libc.so.6`): non sono codice su cui si può agire.
+pub fn is_native_frame(name: &str) -> bool {
+    name == "native"
+        || name.starts_with("native.")
+        || (name.starts_with("lib") && (name.contains(".so.") || name.ends_with(".so")))
+}
+
 pub fn package_bucket(class: &str) -> &'static str {
     // shortcut: shared libs matched as libX.so[.N] only, upgrade if ld-linux or other names show up as unknown
     let shared_lib = class.starts_with("lib") && class.split('.').nth(1) == Some("so");

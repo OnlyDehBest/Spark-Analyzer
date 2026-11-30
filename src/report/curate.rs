@@ -86,8 +86,9 @@ fn strip_generic(f: &mut Finding) {
 }
 
 fn consumption_order(a: &Finding, b: &Finding) -> std::cmp::Ordering {
-    a.severity
-        .cmp(&b.severity)
+    urgent(b)
+        .cmp(&urgent(a))
+        .then(a.severity.cmp(&b.severity))
         .then(is_spike(b).cmp(&is_spike(a)))
         .then(b.impact_pct.total_cmp(&a.impact_pct))
 }
@@ -159,24 +160,25 @@ pub fn consumer_order(a: &Finding, b: &Finding) -> std::cmp::Ordering {
         .then(a.severity.cmp(&b.severity))
 }
 
+/// La panoramica senza consigli ripete TPS e MSPT già nella riga di salute in cima: non va elencata.
+pub fn is_redundant_overview(f: &Finding) -> bool {
+    is_overview(f) && f.solutions.is_empty()
+}
+
 pub fn view(findings: &[Finding], all: bool) -> View {
     let curated = curate(findings);
     let mut shown: Vec<Finding> = Vec::new();
-    let mut consumers: Vec<Finding> = Vec::new();
     let mut rest: Vec<Finding> = Vec::new();
     for f in curated.main {
-        if is_overview(&f) {
+        if is_redundant_overview(&f) {
+            continue;
+        }
+        if is_overview(&f) || all || f.is_consumer() {
             shown.push(f);
-        } else if all || f.is_consumer() {
-            consumers.push(f);
         } else {
             rest.push(f);
         }
     }
-    if !all {
-        consumers.sort_by(consumer_order);
-    }
-    shown.extend(consumers);
     View {
         shown,
         rest,
@@ -254,13 +256,14 @@ mod tests {
     }
 
     #[test]
-    fn lag_spike_leads_its_severity_tier() {
+    fn lag_spike_leads_the_list_after_critical() {
         let c = curate(&[
             finding(Severity::Medio, "Main thread", "big medium", 9.5, &[]),
             spike(),
             finding(Severity::Alto, "Main thread", "alto", 1.0, &[]),
+            finding(Severity::Critico, "Main thread", "crit", 0.5, &[]),
         ]);
-        assert_eq!(titles(&c.main), ["alto", "spikes", "big medium"]);
+        assert_eq!(titles(&c.main), ["crit", "spikes", "alto", "big medium"]);
     }
 
     #[test]
@@ -467,12 +470,14 @@ mod view_tests {
     }
 
     fn overview() -> Finding {
-        finding(
+        let mut f = finding(
             Severity::Info,
             crate::i18n::t("Panoramica", "Overview"),
             "overview",
             0.0,
-        )
+        );
+        f.solutions.clear();
+        f
     }
 
     fn spikes() -> Finding {
@@ -529,13 +534,14 @@ mod view_tests {
     }
 
     #[test]
-    fn view_keeps_consumers_ordered_by_impact() {
+    fn view_orders_by_severity_then_consumption_and_drops_the_overview() {
         let v = view(
             &[
                 overview(),
                 finding(Severity::Alto, "Main thread", "chunks", 2.52),
                 finding(Severity::Medio, "Main thread", "entities", 17.6),
                 finding(Severity::Basso, "Main thread", "collisions", 13.8),
+                finding(Severity::Medio, "Main thread", "ai", 6.0),
                 finding(Severity::Basso, "Main thread", "small", 3.0),
                 spikes(),
                 finding(Severity::Info, "Main thread", "note", 0.0),
@@ -544,10 +550,19 @@ mod view_tests {
         );
         assert_eq!(
             titles(&v.shown),
-            ["overview", "spikes", "entities", "collisions", "chunks"]
+            ["spikes", "chunks", "entities", "ai", "collisions"]
         );
         assert_eq!(titles(&v.rest), ["small"]);
         assert_eq!(titles(&v.notes), ["note"]);
+    }
+
+    #[test]
+    fn overview_with_advice_is_kept() {
+        let mut empty = overview();
+        empty.title = "no samples".into();
+        empty.solutions = vec!["Record again".into()];
+        let v = view(&[empty], false);
+        assert_eq!(titles(&v.shown), ["no samples"]);
     }
 
     #[test]

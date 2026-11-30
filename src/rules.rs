@@ -231,17 +231,6 @@ impl<'a> Ctx<'a> {
                 ms.join(", ")
             ));
         }
-        if !c.example_stack.is_empty() {
-            ev.push(tf!(
-                "Stack tipico: {}",
-                "Typical stack: {}",
-                c.example_stack
-                    .iter()
-                    .map(|s| s.trim().trim_start_matches("↳ ").to_string())
-                    .collect::<Vec<_>>()
-                    .join(" → ")
-            ));
-        }
         ev
     }
 
@@ -349,8 +338,8 @@ impl<'a> Ctx<'a> {
             ),
             (None, None) => {
                 return crate::i18n::t(
-                    "Nessun plugin compare nello stack di questa categoria: il lavoro parte dal server stesso (vedi «Stack tipico» qui sopra), quindi la correzione passa dalla configurazione o dal mondo, non da un plugin",
-                    "No plugin appears on the stack of this category: the work comes from the server itself (see “Typical stack” above), so the fix is in the configuration or the world, not in a plugin",
+                    "Nessun plugin compare nello stack di questa categoria: il lavoro parte dal server stesso, quindi la correzione passa dalla configurazione o dal mondo, non da un plugin",
+                    "No plugin appears on the stack of this category: the work comes from the server itself, so the fix is in the configuration or the world, not in a plugin",
                 )
                 .to_string();
             }

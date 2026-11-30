@@ -231,7 +231,11 @@ pub struct Report {
 impl Report {
     pub fn shown_findings(&self) -> Vec<Finding> {
         if self.all {
-            self.findings.clone()
+            self.findings
+                .iter()
+                .filter(|f| !curate::is_redundant_overview(f))
+                .cloned()
+                .collect()
         } else {
             curate::view(&self.findings, false).shown
         }
