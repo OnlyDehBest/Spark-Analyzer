@@ -228,6 +228,7 @@ fn is_library(class: &str) -> bool {
         "org.bukkit.",
         "io.papermc.paper.",
         "com.destroystokyo.paper.",
+        "com.golem.paper.",
         "net.kyori.",
     ];
     class.is_empty() || P.iter().any(|p| class.starts_with(p))

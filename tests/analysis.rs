@@ -173,6 +173,25 @@ fn unattributed_spike_explains_cause_instead_of_empty_lists() {
 }
 
 #[test]
+fn negligible_chunk_load_on_a_healthy_server_is_not_high() {
+    let bytes = fixture::sample().encode_to_vec();
+    let mut p = Profile::from_proto(sparkscope::proto::SamplerData::decode(&*bytes).unwrap());
+    let ps = p.meta.platform_statistics.as_mut().unwrap();
+    ps.tps = None;
+    ps.mspt = None;
+    let mut a = analysis::analyze(&p);
+    a.windows.clear();
+    a.main.busy_per_tick = Some(0.1);
+    let r = report::build(&p, a, "test", None, "profilo CPU (sampler)");
+    let f = r
+        .findings
+        .iter()
+        .find(|f| f.title.contains("Caricamento di chunk sincrono"))
+        .expect("finding chunk load");
+    assert!(f.severity > Severity::Alto, "{:?}", f.severity);
+}
+
+#[test]
 fn findings_cover_main_causes() {
     let r = build();
     let titles: Vec<&str> = r.findings.iter().map(|f| f.title.as_str()).collect();

@@ -2176,7 +2176,11 @@ fn category_rules(c: &Ctx, out: &mut Vec<Finding>) {
             }
         }
         let hazard = rule.cat.is_sync_hazard();
-        let severity = if hazard && cs.pct >= 1.0 && rule.cat != Cat::ChunkGen {
+        // chunk loading costs what it loads: on a healthy server under 0.1 ms/tick it is not a spike risk
+        let negligible_chunk_load = rule.cat == Cat::ChunkLoadSync
+            && !c.lagging
+            && c.a.main.busy_per_tick.is_some_and(|b| b * cs.pct / 100.0 < 0.1);
+        let severity = if hazard && cs.pct >= 1.0 && rule.cat != Cat::ChunkGen && !negligible_chunk_load {
             if c.lagging {
                 Severity::Critico
             } else {

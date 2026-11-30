@@ -43,6 +43,10 @@
 - Pagina «Report non trovato» con il testo giusto (i report durano 30 giorni), icone del confronto
   heap nello stesso stile del resto del sito.
 - Intestazioni di sicurezza sulle pagine e descrizione per i motori di ricerca nella pagina privacy.
+- Meno falsi positivi nella diagnosi: il codice dei fork di Paper (`com.golem.paper`) e i frame
+  nativi (`native`, `libjvm.so`, `libc.so.6`) non finiscono più in «codice non associato a un plugin».
+- Il caricamento di chunk sincrono non è più «Alto» di default su un server sano quando costa meno
+  di 0,1 ms/tick; resta «Alto» o «Critico» se il server è in lag.
 
 ### Ricerca su Google
 - Titolo e descrizione della home pensati per la ricerca «spark analyzer», robots.txt, sitemap,
@@ -68,7 +72,8 @@
   da molti GB: il file viene letto a pezzi senza caricarlo tutto in memoria (circa 1,5 GB/s sul
   computer), con la percentuale di lettura; poi si ottengono lo stesso report e lo stesso confronto
   degli heap summary.
-- Nell'app sul server l'upload dell'heap dump viene letto mentre arriva, senza limite di 512 MB.
+- Nell'app sul server l'upload dell'heap dump viene letto mentre arriva, e nessun upload o link
+  ha più il limite di 512 MB.
 - Heap summary analizzati più in fretta e confronto tra heap con risultato sempre uguale.
 
 ### Velocità
