@@ -364,19 +364,6 @@ pub fn print(r: &Report, o: &CliOptions) {
         println!("{} {}", p.dim("Codice non di plugin:"), b.join(" · "));
     }
 
-    println!();
-    println!("{}", p.h2("■ METODI PIÙ COSTOSI (tempo proprio)"));
-    let mut t = table(&["Metodo", "% proprio", "% totale", "Sorgente"]);
-    for mm in a.methods.iter().take(o.top) {
-        t.add_row(vec![
-            Cell::new(short(&mm.method)),
-            num(mm.self_pct),
-            num(mm.incl_pct),
-            Cell::new(mm.source.clone().unwrap_or_default()),
-        ]);
-    }
-    println!("{t}");
-
     if !a.entity_types.is_empty() || !a.block_entity_types.is_empty() {
         println!();
         println!("{}", p.h2("■ ENTITÀ E BLOCK ENTITY PIÙ COSTOSE"));

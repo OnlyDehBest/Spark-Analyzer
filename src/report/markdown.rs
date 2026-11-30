@@ -158,20 +158,6 @@ pub fn render(r: &Report) -> String {
                 );
             }
         }
-        let _ = writeln!(
-            o,
-            "\n## Metodi più costosi\n\n| Metodo | % proprio | % totale | Sorgente |\n|---|---:|---:|---|"
-        );
-        for mm in a.methods.iter().take(30) {
-            let _ = writeln!(
-                o,
-                "| `{}` | {} | {} | {} |",
-                mm.method,
-                fmt_num(mm.self_pct),
-                fmt_num(mm.incl_pct),
-                mm.source.clone().unwrap_or_default()
-            );
-        }
         if !a.entity_types.is_empty() {
             let _ = writeln!(o, "\n## Entità più costose\n\n| Entità | % |\n|---|---:|");
             for e in a.entity_types.iter().take(15) {

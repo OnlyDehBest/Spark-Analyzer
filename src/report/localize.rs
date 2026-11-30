@@ -11,7 +11,7 @@ const PAIRS: &[(&str, &str)] = &[
     ),
     ("<span>Plugin e mod</span>", "<span>Plugins and mods</span>"),
     ("<span>Lag spike</span>", "<span>Lag spikes</span>"),
-    ("<span>Metodi</span>", "<span>Methods</span>"),
+    ("<span>Percorsi caldi</span>", "<span>Hot paths</span>"),
     ("<span>Albero chiamate</span>", "<span>Call tree</span>"),
     ("<span>Entità</span>", "<span>Entities</span>"),
     ("<span>Mondo</span>", "<span>World</span>"),
@@ -144,8 +144,8 @@ const PAIRS: &[(&str, &str)] = &[
         "Search method or plugin (e.g. HopperBlockEntity, MyPlugin)",
     ),
     (
-        "</span>Metodi più costosi</h2>",
-        "</span>Most expensive methods</h2>",
+        "</span>Percorsi più caldi</h2>",
+        "</span>Hottest paths</h2>",
     ),
     ("placeholder=\"Filtra…\"", "placeholder=\"Filter…\""),
     ("<th>Metodo</th>", "<th>Method</th>"),
@@ -154,11 +154,6 @@ const PAIRS: &[(&str, &str)] = &[
         "<th class=\"n\">% total</th>",
     ),
     ("<th>Sorgente</th>", "<th>Source</th>"),
-    (
-        "<h3>Metodi per tempo totale (inclusi i chiamati)</h3>",
-        "<h3>Methods by total time (including callees)</h3>",
-    ),
-    ("<h3>Percorsi più caldi</h3>", "<h3>Hottest paths</h3>"),
     (
         "</span>Entità e block entity</h2>",
         "</span>Entities and block entities</h2>",

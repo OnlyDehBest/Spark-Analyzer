@@ -1038,7 +1038,7 @@ pub fn render(r: &Report) -> String {
         ("spike", "line", "Lag spike"),
         ("flame", "flame", "Flamegraph"),
         ("albero", "tree", "Albero chiamate"),
-        ("metodi", "list", "Metodi"),
+        ("percorsi", "list", "Percorsi caldi"),
         ("entita", "cube", "Entità"),
         ("thread", "stack", "Thread"),
         ("macchina", "cube", "Macchina e risorse"),
@@ -1446,43 +1446,7 @@ pub fn render(r: &Report) -> String {
             crate::i18n::t("proprio", "self")
         );
 
-        let _ = write!(
-            b,
-            r#"<section id="metodi"><h2>Metodi più costosi</h2><input class="tfilter" data-t="mt" placeholder="Filtra…"><table class="sortable" id="mt"><thead><tr><th>Metodo</th><th class="n">{}</th><th class="n">{}</th><th>Sorgente</th></tr></thead><tbody>"#,
-            crate::i18n::t("Proprio", "Own"),
-            crate::i18n::t("Totale", "Total")
-        );
-        for mm in &a.methods {
-            let _ = write!(
-                b,
-                r#"<tr><td><code title="{}">{}</code></td><td class="n">{}</td><td class="n">{}</td><td>{}</td></tr>"#,
-                esc(&mm.method),
-                esc(&short(&mm.method)),
-                pvh(mm.self_pct),
-                pvh(mm.incl_pct),
-                esc(&mm.source.clone().unwrap_or_default())
-            );
-        }
-        b.push_str("</tbody></table>");
-        let _ = write!(
-            b,
-            r#"<h3>Metodi per tempo totale (inclusi i chiamati)</h3><table class="sortable"><thead><tr><th>Metodo</th><th class="n">{}</th><th class="n">{}</th><th>Sorgente</th></tr></thead><tbody>"#,
-            crate::i18n::t("Totale", "Total"),
-            crate::i18n::t("Proprio", "Own")
-        );
-        for mm in a.methods_inclusive.iter().take(40) {
-            let _ = write!(
-                b,
-                r#"<tr><td><code title="{}">{}</code></td><td class="n">{}</td><td class="n">{}</td><td>{}</td></tr>"#,
-                esc(&mm.method),
-                esc(&short(&mm.method)),
-                pvh(mm.incl_pct),
-                pvh(mm.self_pct),
-                esc(&mm.source.clone().unwrap_or_default())
-            );
-        }
-        b.push_str("</tbody></table>");
-        b.push_str("<h3>Percorsi più caldi</h3><ol class=\"paths\">");
+        b.push_str("<section id=\"percorsi\"><h2>Percorsi più caldi</h2><ol class=\"paths\">");
         for h in a.hot_paths.iter().take(15) {
             let tag = [h.cat.clone(), h.owner.clone()]
                 .into_iter()
@@ -1653,7 +1617,7 @@ pub fn render(r: &Report) -> String {
         ("spike", "line"),
         ("flame", "flame"),
         ("albero", "tree"),
-        ("metodi", "list"),
+        ("percorsi", "list"),
         ("entita", "cube"),
         ("thread", "stack"),
         ("macchina", "cube"),

@@ -8,8 +8,10 @@
   mondo. L'elenco è ordinato per gravità: critici e picchi di lag in testa, poi Alto, Medio e Basso,
   ciascuno per consumo decrescente.
 - Tolto il blocco «Panoramica» (TPS, MSPT, main thread: sono già nella riga di salute in cima) e la
-  riga «Stack tipico» dalle card; dai metodi più pesanti e dalla tabella dei metodi spariscono i
+  riga «Stack tipico» dalle card; dai metodi più pesanti e dai percorsi più caldi spariscono i
   frame interni della JVM e del sistema (`native.itable stub`, `libc.so.6`…).
+- Rimossa la sezione «Metodi più costosi» (e «Metodi per tempo totale») da HTML, terminale e
+  Markdown; resta «Percorsi più caldi», che nell'HTML ha ora una sezione propria.
 - Il resto (consumo sotto il 5%, consigli di configurazione generici, comando per il prossimo profilo,
   note informative) sta in un blocco chiuso che si apre con «mostra anche ciò che pesa poco»; nel
   terminale e negli export si ottiene con `--all`.
