@@ -142,6 +142,48 @@ pub fn curate(findings: &[Finding]) -> Curated {
     Curated { main, notes }
 }
 
+pub struct View {
+    pub shown: Vec<Finding>,
+    pub rest: Vec<Finding>,
+    pub notes: Vec<Finding>,
+}
+
+fn urgent(f: &Finding) -> bool {
+    f.severity == Severity::Critico || f.is_spike_area()
+}
+
+pub fn consumer_order(a: &Finding, b: &Finding) -> std::cmp::Ordering {
+    urgent(b)
+        .cmp(&urgent(a))
+        .then(b.impact_pct.total_cmp(&a.impact_pct))
+        .then(a.severity.cmp(&b.severity))
+}
+
+pub fn view(findings: &[Finding], all: bool) -> View {
+    let curated = curate(findings);
+    let mut shown: Vec<Finding> = Vec::new();
+    let mut consumers: Vec<Finding> = Vec::new();
+    let mut rest: Vec<Finding> = Vec::new();
+    for f in curated.main {
+        if is_overview(&f) {
+            shown.push(f);
+        } else if all || f.is_consumer() {
+            consumers.push(f);
+        } else {
+            rest.push(f);
+        }
+    }
+    if !all {
+        consumers.sort_by(consumer_order);
+    }
+    shown.extend(consumers);
+    View {
+        shown,
+        rest,
+        notes: curated.notes,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -404,5 +446,132 @@ mod tests {
         ]);
         assert_eq!(titles(&c.main), ["real"]);
         assert_eq!(titles(&c.notes), ["note"]);
+    }
+}
+
+#[cfg(test)]
+mod view_tests {
+    use super::*;
+
+    fn finding(severity: Severity, area: &str, title: &str, impact: f64) -> Finding {
+        Finding {
+            severity,
+            area: area.into(),
+            title: title.into(),
+            impact_pct: impact,
+            evidence: Vec::new(),
+            explanation: String::new(),
+            solutions: vec!["Fix it".into()],
+            culprits: Vec::new(),
+        }
+    }
+
+    fn overview() -> Finding {
+        finding(
+            Severity::Info,
+            crate::i18n::t("Panoramica", "Overview"),
+            "overview",
+            0.0,
+        )
+    }
+
+    fn spikes() -> Finding {
+        finding(
+            Severity::Medio,
+            crate::i18n::t("Picchi di lag", "Lag spikes"),
+            "spikes",
+            0.0,
+        )
+    }
+
+    fn titles(v: &[Finding]) -> Vec<&str> {
+        v.iter().map(|f| f.title.as_str()).collect()
+    }
+
+    #[test]
+    fn five_percent_is_the_threshold() {
+        let below = finding(Severity::Basso, "Main thread", "x", 4.9);
+        let at = finding(Severity::Basso, "Main thread", "x", 5.0);
+        assert!(!below.is_consumer());
+        assert!(at.is_consumer());
+    }
+
+    #[test]
+    fn measured_medium_below_threshold_is_not_a_consumer() {
+        assert!(!finding(Severity::Medio, "Main thread", "x", 3.0).is_consumer());
+    }
+
+    #[test]
+    fn high_and_critical_always_count() {
+        assert!(finding(Severity::Alto, "Main thread", "x", 2.52).is_consumer());
+        assert!(finding(Severity::Critico, "Main thread", "x", 0.0).is_consumer());
+    }
+
+    #[test]
+    fn spikes_always_count() {
+        assert!(spikes().is_consumer());
+    }
+
+    #[test]
+    fn snapshot_findings_without_a_share_follow_severity() {
+        assert!(finding(Severity::Medio, "JVM / Macchina", "x", 0.0).is_consumer());
+        assert!(!finding(Severity::Basso, "JVM / Macchina", "x", 0.0).is_consumer());
+    }
+
+    #[test]
+    fn advice_and_notes_never_count() {
+        let profile = crate::i18n::t("Profilo", "Profile");
+        let config = crate::i18n::t("Configurazione", "Configuration");
+        assert!(!finding(Severity::Basso, profile, "x", 0.0).is_consumer());
+        assert!(!finding(Severity::Alto, profile, "x", 0.0).is_consumer());
+        assert!(!finding(Severity::Basso, config, "x", 0.0).is_consumer());
+        assert!(!finding(Severity::Info, "Main thread", "x", 40.0).is_consumer());
+    }
+
+    #[test]
+    fn view_keeps_consumers_ordered_by_impact() {
+        let v = view(
+            &[
+                overview(),
+                finding(Severity::Alto, "Main thread", "chunks", 2.52),
+                finding(Severity::Medio, "Main thread", "entities", 17.6),
+                finding(Severity::Basso, "Main thread", "collisions", 13.8),
+                finding(Severity::Basso, "Main thread", "small", 3.0),
+                spikes(),
+                finding(Severity::Info, "Main thread", "note", 0.0),
+            ],
+            false,
+        );
+        assert_eq!(
+            titles(&v.shown),
+            ["overview", "spikes", "entities", "collisions", "chunks"]
+        );
+        assert_eq!(titles(&v.rest), ["small"]);
+        assert_eq!(titles(&v.notes), ["note"]);
+    }
+
+    #[test]
+    fn critical_stays_on_top_even_without_a_share() {
+        let v = view(
+            &[
+                finding(Severity::Medio, "Main thread", "big", 40.0),
+                finding(Severity::Critico, "JVM / Macchina", "oom", 0.0),
+            ],
+            false,
+        );
+        assert_eq!(titles(&v.shown), ["oom", "big"]);
+    }
+
+    #[test]
+    fn all_keeps_everything_in_severity_order() {
+        let v = view(
+            &[
+                finding(Severity::Basso, "Main thread", "small", 3.0),
+                finding(Severity::Alto, "Main thread", "chunks", 2.52),
+            ],
+            true,
+        );
+        assert_eq!(titles(&v.shown), ["chunks", "small"]);
+        assert!(v.rest.is_empty());
     }
 }

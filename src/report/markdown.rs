@@ -54,7 +54,7 @@ pub fn render(r: &Report) -> String {
     let _ = writeln!(o);
 
     let _ = writeln!(o, "## Diagnosi\n");
-    for f in &r.findings {
+    for f in &r.shown_findings() {
         let impact = if f.impact_pct > 0.0 {
             format!(" — impatto {}%", fmt_num(f.impact_pct))
         } else {
@@ -82,6 +82,13 @@ pub fn render(r: &Report) -> String {
             }
         }
         let _ = writeln!(o);
+    }
+    let hidden = r.hidden_count();
+    if hidden > 0 {
+        let _ = writeln!(
+            o,
+            "_{hidden} rilievi non mostrati: consumo sotto il 5% del main thread e note informative._\n"
+        );
     }
 
     if let Some(al) = &r.alloc {

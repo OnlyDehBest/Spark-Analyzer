@@ -85,7 +85,10 @@ enum Cmd {
         json: Option<PathBuf>,
         #[arg(long, default_value_t = 15, help = "Righe per tabella")]
         top: usize,
-        #[arg(long, help = "Mostra anche le note informative")]
+        #[arg(
+            long,
+            help = "Mostra anche i rilievi sotto il 5% di consumo e le note informative"
+        )]
         all: bool,
         #[arg(long, help = "Disattiva i colori")]
         no_color: bool,
@@ -187,7 +190,8 @@ fn main() -> Result<()> {
             quiet,
         } => {
             eprintln!("Carico {input} …");
-            let (r, _, heap_report) = load_report(&input, &common)?;
+            let (mut r, _, heap_report) = load_report(&input, &common)?;
+            r.all = all;
             if !quiet {
                 let color = !no_color
                     && std::io::stdout().is_terminal()

@@ -183,7 +183,13 @@ pub fn print(r: &Report, o: &CliOptions) {
     println!();
     println!("{}", p.h1("■ DIAGNOSI"));
     let mut shown = 0;
-    for fnd in &r.findings {
+    let view = super::curate::view(&r.findings, o.all);
+    let list: Vec<crate::rules::Finding> = if o.all {
+        r.findings.clone()
+    } else {
+        view.shown.clone()
+    };
+    for fnd in &list {
         if !o.all
             && fnd.severity == Severity::Info
             && fnd.area != crate::i18n::t("Panoramica", "Overview")
@@ -233,6 +239,17 @@ pub fn print(r: &Report, o: &CliOptions) {
                 );
             }
         }
+    }
+    let hidden = view.rest.len() + view.notes.len();
+    if !o.all && hidden > 0 {
+        println!();
+        println!(
+            "{}",
+            p.dim(&tf!(
+                "{hidden} rilievi non mostrati (consumo sotto il 5% e note informative): usa --all per vederli.",
+                "{hidden} findings not shown (under 5% usage and informational notes): use --all to see them."
+            ))
+        );
     }
 
     if let Some(al) = &r.alloc {

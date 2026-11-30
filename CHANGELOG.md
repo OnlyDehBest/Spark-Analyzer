@@ -3,8 +3,14 @@
 ## Non ancora rilasciato
 
 ### Diagnosi più leggibile
-- Tutti i problemi sono elencati in un'unica lista, in ordine di gravità (critico, alto, medio, basso)
-  e, a parità di gravità, per consumo decrescente. I picchi di lag stanno in testa al loro gruppo.
+- La diagnosi mostra per impostazione predefinita solo ciò che consuma o stressa il server: i rilievi
+  con almeno il 5% di consumo, quelli critici o alti, i picchi di lag e i problemi di JVM, memoria e
+  mondo. L'elenco è ordinato per consumo decrescente, con i critici e i picchi in testa.
+- Il resto (consumo sotto il 5%, consigli di configurazione generici, comando per il prossimo profilo,
+  note informative) sta in un blocco chiuso che si apre con «mostra anche ciò che pesa poco»; nel
+  terminale e negli export si ottiene con `--all`.
+- Vale per tutti i formati: HTML, terminale, Markdown e file .txt, che contiene solo le impostazioni
+  legate a un consumo reale. La «Causa principale» è il consumo maggiore, non più il rilievo più grave.
 - Una causa non compare più due o tre volte: il finding del plugin che ripete la stessa percentuale
   e lo stesso responsabile di una categoria viene fuso nella categoria, con il suo consiglio specifico.
 - Tolti i consigli generici («aggiorna il plugin», «valuta un'alternativa») quando ne esiste uno

@@ -38,6 +38,33 @@ pub struct Finding {
     pub culprits: Vec<String>,
 }
 
+pub const CONSUMER_MIN_IMPACT: f64 = 5.0;
+
+impl Finding {
+    pub fn is_spike_area(&self) -> bool {
+        self.area == crate::i18n::t("Picchi di lag", "Lag spikes")
+    }
+
+    pub fn is_consumer(&self) -> bool {
+        let t = crate::i18n::t;
+        if self.severity == Severity::Info
+            || self.area == t("Panoramica", "Overview")
+            || self.area == t("Profilo", "Profile")
+            || self.area == t("Configurazione", "Configuration")
+        {
+            return false;
+        }
+        if self.severity <= Severity::Alto || self.is_spike_area() {
+            return true;
+        }
+        if self.impact_pct > 0.0 {
+            self.impact_pct >= CONSUMER_MIN_IMPACT
+        } else {
+            self.severity <= Severity::Medio
+        }
+    }
+}
+
 pub struct Ctx<'a> {
     pub a: &'a Analysis,
     pub p: &'a Profile,
@@ -58,6 +85,7 @@ pub struct ConfigChange {
     pub gameplay: bool,
     pub severity: Severity,
     pub reason: String,
+    pub consumer: bool,
     #[serde(skip)]
     text: String,
 }
@@ -108,6 +136,7 @@ impl ConfigChange {
             gameplay,
             severity: Severity::Info,
             reason: String::new(),
+            consumer: false,
             text: text.to_string(),
         }
     }
@@ -581,6 +610,7 @@ fn link_config_changes(recorded: Vec<ConfigChange>, findings: &[Finding]) -> Vec
             Some(f) => {
                 change.severity = f.severity;
                 change.reason = plain_pv(&f.title);
+                change.consumer = f.is_consumer();
             }
             None if general => {
                 change.severity = Severity::Basso;
@@ -596,8 +626,12 @@ fn link_config_changes(recorded: Vec<ConfigChange>, findings: &[Finding]) -> Vec
             .iter_mut()
             .find(|c| c.file == change.file && c.path == change.path)
         {
-            Some(existing) if change.severity < existing.severity => *existing = change,
-            Some(_) => {}
+            Some(existing) if change.severity < existing.severity => {
+                let consumer = existing.consumer || change.consumer;
+                *existing = change;
+                existing.consumer = consumer;
+            }
+            Some(existing) => existing.consumer |= change.consumer,
             None => out.push(change),
         }
     }

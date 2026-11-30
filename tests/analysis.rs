@@ -307,13 +307,11 @@ fn diff_detects_improvement() {
 fn info_toggle_only_when_there_are_hidden_notes() {
     let mut r = build();
     let html = report::html::render(&r);
-    let hidden = r
-        .findings
-        .iter()
-        .filter(|f| f.severity == Severity::Info && f.area != "Panoramica")
-        .count();
+    let view = report::curate::view(&r.findings, false);
+    let hidden = view.rest.len() + view.notes.len();
+    assert!(hidden > 0);
     assert_eq!(html.contains("id=\"showinfo\""), hidden > 0);
-    assert_eq!(html.matches("finding info hidable").count(), hidden);
+    assert_eq!(html.matches("hidable\"><summary>").count(), hidden);
     assert_eq!(html.contains("id=\"infonotes\""), hidden > 0);
     r.findings.push(sparkscope::rules::Finding {
         severity: Severity::Info,
@@ -741,7 +739,7 @@ fn spike_chronology_names_the_recurring_culprit() {
 }
 
 #[test]
-fn html_diagnosis_lists_everything_by_severity_then_consumption() {
+fn html_diagnosis_shows_consumers_first_and_folds_the_rest() {
     let r = build();
     let html = report::html::render(&r);
     assert!(!html.contains("minorgrp"));
@@ -755,16 +753,26 @@ fn html_diagnosis_lists_everything_by_severity_then_consumption() {
     let order = [
         at("Accesso a database sincrono sul main thread"),
         at("Caricamento di chunk sincrono sul main thread"),
-        at("JVM, memoria e CPU da rivedere"),
         at("finestre su"),
         at("intelligenza artificiale dei mob"),
         at("Gli hopper consumano molto tempo"),
         at("Villager e POI pesanti"),
         at("Salvataggio dei chunk / autosave pesante"),
+        at("JVM, memoria e CPU da rivedere"),
     ];
     assert!(
         order.windows(2).all(|w| w[0] < w[1]),
         "ordine delle card: {order:?}"
+    );
+    let folded = at(r#"id="infonotes""#);
+    assert!(order.iter().all(|p| *p < folded));
+    assert!(at("Comando consigliato per il prossimo profilo") > folded);
+    assert!(at("impostazioni da ottimizzare") > folded);
+    assert!(
+        r.summary
+            .cause
+            .as_deref()
+            .is_some_and(|c| c.starts_with("Accesso a database sincrono"))
     );
 }
 
@@ -812,4 +820,19 @@ fn expand_collapse_button_sits_before_the_first_finding() {
     let first = html.find(r#"<details class="finding"#).unwrap();
     let section = html.find(r#"<section id="diagnosi""#).unwrap();
     assert!(section < button && button < first);
+}
+
+#[test]
+fn markdown_and_config_follow_the_consumer_view() {
+    let mut r = build();
+    let md = report::markdown::render(&r);
+    assert!(!md.contains("Comando consigliato per il prossimo profilo"));
+    assert!(md.contains("rilievi non mostrati"));
+    assert!(md.contains("Accesso a database sincrono sul main thread"));
+    assert!(r.shown_config_changes().iter().all(|c| c.consumer));
+    r.all = true;
+    let md_all = report::markdown::render(&r);
+    assert!(md_all.contains("Comando consigliato per il prossimo profilo"));
+    assert!(!md_all.contains("rilievi non mostrati"));
+    assert_eq!(r.shown_config_changes().len(), r.config_changes.len());
 }

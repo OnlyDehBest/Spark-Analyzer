@@ -70,7 +70,8 @@ fn write_change(o: &mut String, c: &ConfigChange) {
 pub fn render(r: &Report) -> String {
     let t = crate::i18n::t;
     let m = &r.meta;
-    let mut o = String::with_capacity(512 + r.config_changes.len() * 256);
+    let changes = r.shown_config_changes();
+    let mut o = String::with_capacity(512 + changes.len() * 256);
     let _ = writeln!(
         o,
         "SPARK RESOURCE ANALYZER — {}",
@@ -110,7 +111,7 @@ pub fn render(r: &Report) -> String {
         tf!(
             "{} impostazioni da cambiare, in ordine di importanza dentro ogni file.",
             "{} settings to change, most important first within each file.",
-            r.config_changes.len()
+            changes.len()
         )
     );
     let _ = writeln!(
@@ -130,7 +131,7 @@ pub fn render(r: &Report) -> String {
         )
     );
     let mut current_file: Option<&str> = None;
-    for c in &r.config_changes {
+    for c in changes {
         if current_file != Some(c.file.as_str()) {
             current_file = Some(&c.file);
             let _ = writeln!(o, "{}", "-".repeat(RULE_WIDTH));

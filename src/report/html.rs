@@ -1150,14 +1150,10 @@ pub fn render(r: &Report) -> String {
         );
     }
 
-    let hidable = r
-        .findings
-        .iter()
-        .filter(|f| {
-            f.severity == Severity::Info && f.area != crate::i18n::t("Panoramica", "Overview")
-        })
-        .count();
-    let config_link = if r.config_changes.is_empty() {
+    let view = super::curate::view(&r.findings, r.all);
+    let hidable = view.rest.len() + view.notes.len();
+    let shown_config = r.shown_config_changes().len();
+    let config_link = if shown_config == 0 {
         String::new()
     } else {
         let txt = super::config_txt::render(r);
@@ -1169,7 +1165,7 @@ pub fn render(r: &Report) -> String {
             esc(&tf!(
                 "Scarica le {} configurazioni da cambiare (.txt)",
                 "Download the {} settings to change (.txt)",
-                r.config_changes.len()
+                shown_config
             ))
         )
     };
@@ -1180,7 +1176,11 @@ pub fn render(r: &Report) -> String {
     );
     let info_toggle = if hidable > 0 {
         format!(
-            r#"<label><input type="checkbox" id="showinfo"> mostra anche le note informative ({hidable})</label>"#
+            r#"<label><input type="checkbox" id="showinfo"> {}</label>"#,
+            esc(&tf!(
+                "mostra anche ciò che pesa poco e le note informative ({hidable})",
+                "also show low-impact findings and informational notes ({hidable})"
+            ))
         )
     } else {
         String::new()
@@ -1192,21 +1192,24 @@ pub fn render(r: &Report) -> String {
         esc(crate::i18n::t("Comprimi tutto", "Collapse all")),
         esc(crate::i18n::t("Espandi tutto", "Expand all"))
     );
-    let curated = super::curate::curate(&r.findings);
     let gain_factor = if a.unit == "ms" {
         a.main.busy_per_tick.map(|bt| bt / 100.0)
     } else {
         None
     };
-    for f in &curated.main {
+    for f in &view.shown {
         b.push_str(&finding_html(f, "", gain_factor));
     }
-    if !curated.notes.is_empty() {
+    if hidable > 0 {
         let _ = write!(
             b,
-            r#"<div class="infonotes" id="infonotes"><h3>Note informative ({hidable})</h3>"#
+            r#"<div class="infonotes" id="infonotes"><h3>{}</h3>"#,
+            esc(&tf!(
+                "Rilievi minori e note informative ({hidable})",
+                "Low-impact findings and informational notes ({hidable})"
+            ))
         );
-        for f in &curated.notes {
+        for f in view.rest.iter().chain(view.notes.iter()) {
             b.push_str(&finding_html(f, " hidable", gain_factor));
         }
         b.push_str("</div>");

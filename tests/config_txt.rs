@@ -73,7 +73,8 @@ fn collects_structured_changes_linked_to_findings() {
 
 #[test]
 fn renders_txt_in_both_languages() {
-    let r = build(fixture::sample());
+    let mut r = build(fixture::sample());
+    r.all = true;
     let txt = report::config_txt::render(&r);
     for needle in [
         "CONFIGURAZIONI DA OTTIMIZZARE",
@@ -89,7 +90,8 @@ fn renders_txt_in_both_languages() {
     let explosions = txt.split("environment.optimize-explosions").nth(1).unwrap();
     assert!(!explosions.lines().take(3).any(|l| l.contains("[!]")));
     let _g = i18n::scoped(Lang::En);
-    let r = build(fixture::sample());
+    let mut r = build(fixture::sample());
+    r.all = true;
     let txt = report::config_txt::render(&r);
     assert!(
         txt.contains("SETTINGS TO OPTIMIZE")
@@ -111,7 +113,7 @@ fn report_has_download_link_only_when_there_is_something_to_change() {
     assert!(html.contains("href=\"data:text/plain;charset=utf-8,"));
     assert!(html.contains(&format!(
         "Scarica le {} configurazioni da cambiare (.txt)",
-        r.config_changes.len()
+        r.shown_config_changes().len()
     )));
     let unknown = build(fixture::sample_without_config());
     assert!(!unknown.config_changes.is_empty());
@@ -318,7 +320,8 @@ fn source_label_separates_paper_docs_from_community_guides() {
         "world-settings.default.entity-activation-range.animals"
     ));
     assert!(!doc("purpur.yml", "settings.anything"));
-    let r = build(fixture::sample());
+    let mut r = build(fixture::sample());
+    r.all = true;
     let txt = report::config_txt::render(&r);
     let block = txt
         .split("environment.optimize-explosions")
@@ -336,4 +339,24 @@ fn source_label_separates_paper_docs_from_community_guides() {
         .next()
         .unwrap();
     assert!(spigot.contains("fonte:"));
+}
+
+#[test]
+fn txt_lists_only_settings_linked_to_consumers_unless_all() {
+    let mut r = build(fixture::sample());
+    let linked = r.config_changes.iter().filter(|c| c.consumer).count();
+    assert!(linked > 0 && linked < r.config_changes.len());
+    assert_eq!(r.shown_config_changes().len(), linked);
+    let txt = report::config_txt::render(&r);
+    assert!(txt.contains(&format!("{linked} impostazioni da cambiare")));
+    for c in r.config_changes.iter().filter(|c| c.consumer) {
+        assert!(txt.contains(&c.path), "manca {}", c.path);
+    }
+    r.all = true;
+    let all = report::config_txt::render(&r);
+    assert!(all.contains(&format!(
+        "{} impostazioni da cambiare",
+        r.config_changes.len()
+    )));
+    assert!(all.len() > txt.len());
 }

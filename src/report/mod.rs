@@ -224,6 +224,33 @@ pub struct Report {
     pub alloc: Option<crate::alloc::AllocReport>,
     pub summary: Summary,
     pub config_changes: Vec<ConfigChange>,
+    #[serde(skip)]
+    pub all: bool,
+}
+
+impl Report {
+    pub fn shown_findings(&self) -> Vec<Finding> {
+        if self.all {
+            self.findings.clone()
+        } else {
+            curate::view(&self.findings, false).shown
+        }
+    }
+
+    pub fn hidden_count(&self) -> usize {
+        if self.all {
+            return 0;
+        }
+        let v = curate::view(&self.findings, false);
+        v.rest.len() + v.notes.len()
+    }
+
+    pub fn shown_config_changes(&self) -> Vec<&ConfigChange> {
+        self.config_changes
+            .iter()
+            .filter(|c| self.all || c.consumer)
+            .collect()
+    }
 }
 
 /// Riassunto in cima al report: punteggio, causa principale e primo intervento.
@@ -295,7 +322,11 @@ pub fn summarize(m: &MetaInfo, a: &Analysis, findings: &[Finding]) -> Summary {
         40.. => (t("Scarsa", "Poor"), "bad"),
         _ => (t("Critica", "Critical"), "bad"),
     };
-    let top = findings.iter().find(relevant);
+    let top = findings
+        .iter()
+        .filter(relevant)
+        .filter(|f| f.is_consumer())
+        .min_by(|a, b| curate::consumer_order(a, b));
     let cause = top.map(|f| {
         let title = rules::plain_pv(&f.title);
         if f.impact_pct >= 1.0 && !title.contains('%') {
@@ -476,6 +507,7 @@ pub fn build(
         alloc,
         summary,
         config_changes,
+        all: false,
     }
 }
 
