@@ -2,6 +2,14 @@
 
 ## Non ancora rilasciato
 
+### Affidabilità della diagnosi
+- Il report dice quanto fidarsi della diagnosi: livello alta, media o bassa, con i motivi. Si basa sul
+  numero di campioni, sulla durata, sul fatto che il server fosse davvero in lag, sulla quota di codice
+  non attribuibile e su un controllo di copertura: il lavoro campionato del main thread viene confrontato
+  con l'MSPT misurato nelle stesse finestre, e se non lo spiega il report lo dice.
+- Ogni rilievo con un impatto mostra il margine d'errore statistico; quelli con certezza media o bassa
+  sono segnalati accanto al titolo. L'affidabilità compare anche nel Markdown, nel terminale e nel JSON.
+
 ### Nuova grafica
 - Sito e report ridisegnati da zero: intestazione a capsula, card arrotondate, accento corallo, tema
   scuro predefinito (segue la preferenza del sistema), tema chiaro e layout per telefono rivisti.

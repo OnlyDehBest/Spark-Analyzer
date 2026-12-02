@@ -179,6 +179,13 @@ pub fn print(r: &Report, o: &CliOptions) {
             println!("  {l}");
         }
     }
+    println!(
+        "  {}",
+        p.dim(&super::reliability::summary_line(&r.reliability))
+    );
+    for n in &r.reliability.notes {
+        println!("    {}", p.dim(&format!("- {n}")));
+    }
 
     println!();
     println!("{}", p.h1("■ DIAGNOSI"));
