@@ -197,6 +197,17 @@ label.pick{flex-wrap:wrap;max-width:100%;white-space:normal;text-align:center}
 .shell .content:has(.hcard)::before{display:block!important;content:"";position:absolute;left:50%;top:-80px;width:min(1400px,100vw);height:620px;transform:translateX(-50%);background:radial-gradient(55% 100% at 50% 0%,color-mix(in srgb,var(--acc) 17%,transparent),transparent 72%);pointer-events:none;z-index:-1}
 .hprev{-webkit-mask-image:linear-gradient(180deg,#000 48%,transparent 98%);mask-image:linear-gradient(180deg,#000 48%,transparent 98%)}
 .hprev .pvk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.rel{margin:0 0 16px;padding:14px 22px;border:1px solid var(--g-line);border-radius:18px;background:var(--g-bg2);font-size:13.5px}
+.rel .relh{margin:0;font-weight:600;color:var(--hd)}
+.rel .relh::before{content:"";display:inline-block;width:8px;height:8px;margin-right:10px;border-radius:50%;background:var(--ok)}
+.rel-med .relh::before{background:var(--med)}
+.rel-low .relh::before{background:var(--crit)}
+.rel .reln{margin:10px 0 0;padding-left:18px;color:var(--fg)}
+.rel .reln li{margin:3px 0}
+.cert{margin-left:10px;padding:2px 9px;border-radius:999px;font:600 11px Inter,sans-serif;font-style:normal;white-space:nowrap;vertical-align:middle}
+.cert-med{color:var(--med);background:color-mix(in srgb,var(--med) 15%,transparent)}
+.cert-low{color:var(--crit);background:color-mix(in srgb,var(--crit) 15%,transparent)}
+.certl{color:var(--muted)}
 @media(max-width:1360px){.side .srv{display:none}}
 @media(max-width:900px){
 .sumcard,.sumcard.bad,.sumcard.wrn{padding:28px 24px}

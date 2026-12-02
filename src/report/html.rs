@@ -657,6 +657,23 @@ pub(crate) fn icon(name: &str) -> String {
     )
 }
 
+fn reliability_html(r: &super::reliability::Reliability) -> String {
+    let mut b = format!(
+        r#"<section class="rel rel-{}" id="affidabilita"><p class="relh">{}</p>"#,
+        r.level.class(),
+        esc(&super::reliability::summary_line(r))
+    );
+    if !r.notes.is_empty() {
+        b.push_str(r#"<ul class="reln">"#);
+        for n in &r.notes {
+            let _ = write!(b, "<li>{}</li>", esc(n));
+        }
+        b.push_str("</ul>");
+    }
+    b.push_str("</section>");
+    b
+}
+
 fn summary_html(s: &super::Summary) -> String {
     let t = crate::i18n::t;
     let shown: Vec<&String> = s.lines.iter().skip(1).collect();
@@ -820,8 +837,24 @@ fn alloc_html(al: &crate::alloc::AllocReport) -> String {
 
 const CONFIG_ITEMS_SHOWN: usize = 3;
 
-fn finding_html(f: &Finding, hide: &str, gain_factor: Option<f64>) -> String {
+fn finding_html(
+    f: &Finding,
+    hide: &str,
+    gain_factor: Option<f64>,
+    rel: &super::reliability::Reliability,
+) -> String {
     let mut b = String::new();
+    let cert = super::reliability::certainty(rel, f);
+    let cert_pill = match cert {
+        Some(c) if c.level != super::reliability::Level::High => format!(
+            r#"<em class="cert cert-{}" title="{}">{} {}</em>"#,
+            c.level.class(),
+            esc(&super::reliability::certainty_line(&c, rel.samples)),
+            crate::i18n::t("Certezza", "Certainty"),
+            c.level.label()
+        ),
+        _ => String::new(),
+    };
     let impact = if f.impact_pct > 0.0 {
         let gain = gain_factor
             .map(|k| f.impact_pct * k)
@@ -842,14 +875,21 @@ fn finding_html(f: &Finding, hide: &str, gain_factor: Option<f64>) -> String {
         .unwrap_or_default();
     let _ = write!(
         b,
-        r#"<details class="finding {}{hide}"><summary><span class="sev">{}</span><span class="ft">{}</span><span class="area">{}</span>{impact}{first_action}</summary><div class="fb">"#,
+        r#"<details class="finding {}{hide}"><summary><span class="sev">{}</span><span class="ft">{}{cert_pill}</span><span class="area">{}</span>{impact}{first_action}</summary><div class="fb">"#,
         sev_class(f.severity),
         f.severity.label(),
         esc(&f.title),
         esc(&f.area)
     );
-    if !f.evidence.is_empty() {
+    if !f.evidence.is_empty() || cert.is_some() {
         b.push_str("<ul class=\"ev\">");
+        if let Some(c) = cert {
+            let _ = write!(
+                b,
+                r#"<li class="certl">{}</li>"#,
+                esc(&super::reliability::certainty_line(&c, rel.samples))
+            );
+        }
         for e in &f.evidence {
             let _ = write!(b, "<li>{}</li>", pv_html(&esc(e)));
         }
@@ -1138,6 +1178,7 @@ pub fn render(r: &Report) -> String {
         );
     }
     b.push_str(&summary_html(&r.summary));
+    b.push_str(&reliability_html(&r.reliability));
     let _ = write!(b, r#"<section class="kpis">{cards}</section>"#);
     if let Some(th) = m.ticked_threshold {
         let _ = write!(
@@ -1194,7 +1235,7 @@ pub fn render(r: &Report) -> String {
         None
     };
     for f in &view.shown {
-        b.push_str(&finding_html(f, "", gain_factor));
+        b.push_str(&finding_html(f, "", gain_factor, &r.reliability));
     }
     if hidable > 0 {
         let _ = write!(
@@ -1206,7 +1247,7 @@ pub fn render(r: &Report) -> String {
             ))
         );
         for f in view.rest.iter().chain(view.notes.iter()) {
-            b.push_str(&finding_html(f, " hidable", gain_factor));
+            b.push_str(&finding_html(f, " hidable", gain_factor, &r.reliability));
         }
         b.push_str("</div>");
     }

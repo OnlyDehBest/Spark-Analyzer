@@ -52,6 +52,17 @@ pub fn render(r: &Report) -> String {
         }
     }
     let _ = writeln!(o);
+    let _ = writeln!(
+        o,
+        "_{}_\n",
+        super::reliability::summary_line(&r.reliability)
+    );
+    for n in &r.reliability.notes {
+        let _ = writeln!(o, "- {}", esc(n));
+    }
+    if !r.reliability.notes.is_empty() {
+        let _ = writeln!(o);
+    }
 
     let _ = writeln!(o, "## Diagnosi\n");
     for f in &r.shown_findings() {

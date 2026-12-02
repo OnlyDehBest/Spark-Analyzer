@@ -9,6 +9,7 @@ pub mod html;
 pub mod localize;
 pub mod markdown;
 pub mod polish;
+pub mod reliability;
 
 use serde::Serialize;
 
@@ -224,6 +225,7 @@ pub struct Report {
     pub plugins: Vec<(String, String)>,
     pub alloc: Option<crate::alloc::AllocReport>,
     pub summary: Summary,
+    pub reliability: reliability::Reliability,
     pub config_changes: Vec<ConfigChange>,
     #[serde(skip)]
     pub all: bool,
@@ -503,6 +505,7 @@ pub fn build(
         })
         .collect();
     let summary = summarize(&meta, &a, &findings);
+    let reliability = reliability::assess(p, &a, &meta);
     Report {
         meta,
         findings,
@@ -511,6 +514,7 @@ pub fn build(
         plugins,
         alloc,
         summary,
+        reliability,
         config_changes,
         all: false,
     }
