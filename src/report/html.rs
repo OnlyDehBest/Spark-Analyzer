@@ -478,7 +478,7 @@ pub(crate) const LOGO_SVG_LAG: &str = r##"<svg viewBox="0 0 32 32" width="32" he
 pub(crate) fn logo_svg(lag: bool) -> &'static str {
     if lag { LOGO_SVG_LAG } else { LOGO_SVG }
 }
-pub(crate) const FAVICON: &str = r##"<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin><style>@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter.woff2) format('woff2')}@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url(fonts/mono.woff2) format('woff2')}</style><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='.5' y='.5' width='31' height='31' rx='9' fill='%231a1a1a' stroke='%23333'/%3E%3Ccircle cx='14' cy='14' r='7.2' fill='none' stroke='%23fafafa' stroke-width='2.2'/%3E%3Cpath d='M19.4 19.4L24.6 24.6' stroke='%23fafafa' stroke-width='2.8' stroke-linecap='round'/%3E%3Cpath d='M9 14.4h2.1l1.4-3.2l2.2 5.9l1.6-3.8H19' fill='none' stroke='%23a3e635' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">"##;
+pub(crate) const FAVICON: &str = r##"<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin><style>@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter.woff2) format('woff2')}@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url(fonts/mono.woff2) format('woff2')}</style><script>try{var t=localStorage.getItem('sparkscope-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='.5' y='.5' width='31' height='31' rx='9' fill='%231a1a1a' stroke='%23333'/%3E%3Ccircle cx='14' cy='14' r='7.2' fill='none' stroke='%23fafafa' stroke-width='2.2'/%3E%3Cpath d='M19.4 19.4L24.6 24.6' stroke='%23fafafa' stroke-width='2.8' stroke-linecap='round'/%3E%3Cpath d='M9 14.4h2.1l1.4-3.2l2.2 5.9l1.6-3.8H19' fill='none' stroke='%23a3e635' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">"##;
 
 pub(crate) fn topbar(page: &str) -> String {
     format!(
@@ -659,24 +659,15 @@ pub(crate) fn icon(name: &str) -> String {
 
 fn summary_html(s: &super::Summary) -> String {
     let t = crate::i18n::t;
+    let shown: Vec<&String> = s.lines.iter().skip(1).collect();
     let mut lines = String::new();
-    for (i, l) in s.lines.iter().enumerate() {
-        let _ = write!(
-            lines,
-            r#"<p class="{}">{}</p>"#,
-            if i == 0 { "l1" } else { "ln" },
-            esc(l)
-        );
+    for l in &shown {
+        let _ = write!(lines, r#"<p class="ln">{}</p>"#, esc(l));
     }
+    let copy: Vec<&str> = shown.iter().map(|l| l.as_str()).collect();
     format!(
-        r#"<section class="sumcard {lv}" id="riassunto"><div class="score" style="--p:{sc}" title="{tt}"><b>{sc}</b></div><div class="sumtxt">{lines}</div><button type="button" class="btn sec" id="copysum" data-text="{tx}" data-ok="{ok}" data-label="{lb}">{ic}<span>{lb}</span></button></section>"#,
-        lv = esc(&s.level),
-        sc = s.score,
-        tt = esc(t(
-            "Punteggio da 0 a 100 calcolato da TPS, MSPT, lag spike e gravità dei problemi trovati",
-            "Score from 0 to 100 computed from TPS, MSPT, lag spikes and severity of the problems found"
-        )),
-        tx = esc(&s.lines.join("\n")),
+        r#"<section class="sumcard" id="riassunto"><div class="sumtxt">{lines}</div><button type="button" class="btn sec" id="copysum" data-text="{tx}" data-ok="{ok}" data-label="{lb}">{ic}<span>{lb}</span></button></section>"#,
+        tx = esc(&copy.join("\n")),
         ok = t("Copiato!", "Copied!"),
         lb = t("Copia riassunto", "Copy summary"),
         ic = icon("clipboard"),
@@ -1632,11 +1623,10 @@ pub fn render(r: &Report) -> String {
         );
     }
     let page = format!(
-        "<!doctype html><html lang=\"it\" data-theme=\"dark\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><meta name=\"theme-color\" content=\"#0b0b0c\">{}<title>{}</title><style>{}{}</style></head><body>{}<script>{}{}</script>{}</body></html>",
+        "<!doctype html><html lang=\"it\" data-theme=\"dark\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><meta name=\"theme-color\" content=\"#0b0b0c\">{}<title>{}</title><style>{}</style></head><body>{}<script>{}{}</script>{}</body></html>",
         FAVICON,
         esc(&title),
-        CSS,
-        super::polish::POLISH_CSS,
+        super::design::layered(&[CSS, super::polish::POLISH_CSS]),
         b,
         ANIM_JS,
         JS,

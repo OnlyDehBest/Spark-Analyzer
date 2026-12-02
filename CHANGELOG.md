@@ -2,6 +2,12 @@
 
 ## Non ancora rilasciato
 
+### Nuova grafica
+- Sito e report ridisegnati da zero: intestazione a capsula, card arrotondate, accento corallo, tema
+  scuro predefinito (segue la preferenza del sistema), tema chiaro e layout per telefono rivisti.
+- Rimosso il punteggio di salute dal report e dall'anteprima della home: in cima restano la causa
+  principale e il primo intervento. Il punteggio resta nell'esportazione Markdown e nel terminale.
+
 ### Diagnosi più leggibile
 - La diagnosi mostra per impostazione predefinita solo ciò che consuma o stressa il server: i rilievi
   con almeno il 5% di consumo, quelli critici o alti, i picchi di lag e i problemi di JVM, memoria e

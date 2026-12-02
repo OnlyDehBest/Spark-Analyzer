@@ -497,7 +497,8 @@ fn health_summary_score_and_lines() {
     assert!(s.cause.is_some() && s.action.is_some());
     assert!(!s.lines.iter().any(|l| l.contains('⟪')));
     let html = report::html::render(&r);
-    assert!(html.contains(r#"id="copysum""#) && html.contains("class=\"score\""));
+    assert!(html.contains(r#"id="copysum""#));
+    assert!(!html.contains("class=\"score\"") && !html.contains("Salute "));
     assert!(report::markdown::render(&r).contains(&format!("**Salute {}/100", s.score)));
 }
 
