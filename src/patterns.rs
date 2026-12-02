@@ -1191,11 +1191,17 @@ mod tests {
 
     #[test]
     fn fork_and_native_frames_are_not_unknown() {
-        assert_eq!(package_bucket("com.golem.paper.ChunkPosMap"), package_bucket("io.papermc.paper.Foo"));
+        assert_eq!(
+            package_bucket("com.golem.paper.ChunkPosMap"),
+            package_bucket("io.papermc.paper.Foo")
+        );
         assert_eq!(package_bucket("native"), package_bucket(""));
         assert_eq!(package_bucket("libjvm.so"), package_bucket(""));
         assert_eq!(package_bucket("libc.so.6"), package_bucket(""));
         assert_ne!(package_bucket("com.so.plugin.Foo"), package_bucket(""));
-        assert_ne!(package_bucket("com.example.plugin.Foo"), package_bucket("native"));
+        assert_ne!(
+            package_bucket("com.example.plugin.Foo"),
+            package_bucket("native")
+        );
     }
 }
