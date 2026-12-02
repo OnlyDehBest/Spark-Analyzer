@@ -213,6 +213,21 @@ label.pick{flex-wrap:wrap;max-width:100%;white-space:normal;text-align:center}
 .usage .ust b,.usage .ust span:not(.usi){text-align:center}
 .hprev .pvh{justify-content:center;text-align:center}
 .hprev .pvk>div{text-align:center}
+.rlist{gap:10px}
+.ritem{gap:16px;padding:15px 20px;border:1px solid var(--g-line);border-left:1px solid var(--g-line);border-radius:22px;background:var(--g-bg2)}
+.ritem.bad{border-left-color:var(--g-line)}
+.ritem::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;background:var(--ok)}
+.ritem.bad::before{background:var(--crit)}
+.ritem div{flex:1;min-width:0}
+.ritem b,.ritem div span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ritem:hover{background:var(--g-on);border-color:var(--muted);transform:none}
+.ritem .go{flex:none;padding:6px 15px;border-radius:999px;background:var(--accl);color:var(--acc);font:600 12.5px Inter,sans-serif}
+.recent a{border-radius:12px}
+.cmds code{border-radius:14px}
+code{border-radius:10px}
+.pill,.tag,.chip,button:not(.btn):not(.ghost):not(.seg button){border-radius:999px}
+.box,dl.kv,.cstats,.callout,.warnbox,.cs{border-radius:18px}
+.fb{border-radius:0 0 18px 18px}
 @media(max-width:1360px){.side .srv{display:none}}
 @media(max-width:900px){
 .sumcard,.sumcard.bad,.sumcard.wrn{padding:28px 24px}
