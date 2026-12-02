@@ -46,7 +46,11 @@ pub fn render_report(r: &Report, heap_report: Option<&HeapReport>) -> Rendered {
             ),
             1,
         );
-        html = html.replacen("</style>", &format!("{HEAP_CSS}</style>"), 1);
+        html = html.replacen(
+            "</style>",
+            &format!("@layer legacy{{{HEAP_CSS}}}</style>"),
+            1,
+        );
         markdown = format!("```\n{text}\n```\n\n{markdown}");
     }
     let title = if r.meta.platform.is_empty() {
@@ -249,13 +253,11 @@ pub fn shell(p: &Page) -> String {
         format!(r#"<script type="module">{}</script>"#, p.module_script)
     };
     format!(
-        r#"<!doctype html><html lang="{}" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">{}<title>{}</title><style>{}{}{}</style></head><body><div class="shell"><aside class="side"><a class="brand" href="{}" title="Home"><span class="logo">{}</span><span>Spark Resource Analyzer</span></a><nav><a class="on" href="{}" aria-label="{}">{}<span>{}</span></a></nav>{}<div class="sidefoot"><div class="srv"><b>v{}</b><span>GPL-3.0</span></div><button id="langbtn" class="ghost lang" data-to="{}" data-href="{}" title="Lingua / Language">{}</button><button id="theme" class="ghost" title="{}">{}</button></div></aside><main class="content">{}{}{}</main></div><script>{}{}{}{}{}</script>{}</body></html>"#,
+        r#"<!doctype html><html lang="{}" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">{}<title>{}</title><style>{}</style></head><body><div class="shell"><aside class="side"><a class="brand" href="{}" title="Home"><span class="logo">{}</span><span>Spark Resource Analyzer</span></a><nav><a class="on" href="{}" aria-label="{}">{}<span>{}</span></a></nav>{}<div class="sidefoot"><div class="srv"><b>v{}</b><span>GPL-3.0</span></div><button id="langbtn" class="ghost lang" data-to="{}" data-href="{}" title="Lingua / Language">{}</button><button id="theme" class="ghost" title="{}">{}</button></div></aside><main class="content">{}{}{}</main></div><script>{}{}{}{}{}</script>{}</body></html>"#,
         crate::i18n::lang().code(),
         FAVICON,
         esc(p.title),
-        CSS,
-        EXTRA_CSS,
-        crate::report::polish::POLISH_CSS,
+        crate::report::design::layered(&[CSS, EXTRA_CSS, crate::report::polish::POLISH_CSS]),
         esc(p.home),
         LOGO_SVG,
         esc(p.home),

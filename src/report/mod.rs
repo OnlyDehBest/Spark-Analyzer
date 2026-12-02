@@ -3,6 +3,7 @@ pub mod chrono;
 pub mod cli;
 pub mod config_txt;
 pub mod curate;
+pub mod design;
 pub mod heapdiff_html;
 pub mod html;
 pub mod localize;
