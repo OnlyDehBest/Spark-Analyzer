@@ -641,15 +641,15 @@ pub fn diagnose_with_config(a: &Analysis, p: &Profile) -> (Vec<Finding>, Vec<Con
         if let Some(th) = p.ticked_threshold() {
             ev.push(tf!("Il profilo è stato avviato con --only-ticks-over {th}: nessun tick ha superato {th} ms durante la registrazione", "The profile was started with --only-ticks-over {th}: no tick exceeded {th} ms while recording"));
         }
-        if let Some(td) = p.meta.thread_dumper.as_ref() {
-            if !td.patterns.is_empty() || !td.ids.is_empty() {
-                ev.push(tf!(
-                    "Filtro thread attivo: {:?} {:?}",
-                    "Active thread filter: {:?} {:?}",
-                    td.patterns,
-                    td.ids
-                ));
-            }
+        if let Some(td) = p.meta.thread_dumper.as_ref()
+            && (!td.patterns.is_empty() || !td.ids.is_empty())
+        {
+            ev.push(tf!(
+                "Filtro thread attivo: {:?} {:?}",
+                "Active thread filter: {:?} {:?}",
+                td.patterns,
+                td.ids
+            ));
         }
         out.push(Finding {
             severity: Severity::Info,

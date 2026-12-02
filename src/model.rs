@@ -271,12 +271,12 @@ impl Profile {
         } else {
             self.meta.number_of_ticks = (self.meta.number_of_ticks as f64 * scale).round() as i32;
         }
-        if let Some(agg) = self.meta.data_aggregator.as_mut() {
-            if agg.number_of_included_ticks > 0 {
-                agg.number_of_included_ticks = ((agg.number_of_included_ticks as f64) * scale)
-                    .round()
-                    .max(1.0) as i32;
-            }
+        if let Some(agg) = self.meta.data_aggregator.as_mut()
+            && agg.number_of_included_ticks > 0
+        {
+            agg.number_of_included_ticks = ((agg.number_of_included_ticks as f64) * scale)
+                .round()
+                .max(1.0) as i32;
         }
         let starts: Vec<i64> = stats
             .iter()
@@ -402,10 +402,11 @@ impl Profile {
     }
 
     pub fn effective_ticks(&self) -> i32 {
-        if let Some(agg) = self.meta.data_aggregator.as_ref() {
-            if agg.r#type == 1 && agg.number_of_included_ticks > 0 {
-                return agg.number_of_included_ticks;
-            }
+        if let Some(agg) = self.meta.data_aggregator.as_ref()
+            && agg.r#type == 1
+            && agg.number_of_included_ticks > 0
+        {
+            return agg.number_of_included_ticks;
         }
         self.meta.number_of_ticks
     }

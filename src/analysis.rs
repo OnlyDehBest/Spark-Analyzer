@@ -801,7 +801,7 @@ pub fn analyze(p: &Profile) -> Analysis {
     let method_list: Vec<MethodStat> = top_k(
         method_self
             .iter()
-            .filter(|(m, _)| !patterns::is_native_frame(mstr(*m)))
+            .filter(|(m, _)| !patterns::is_native_frame(mstr(m)))
             .map(|(m, a)| (*m, a.total))
             .collect(),
         80,
@@ -813,7 +813,7 @@ pub fn analyze(p: &Profile) -> Analysis {
     let incl_list: Vec<MethodStat> = top_k(
         method_incl
             .iter()
-            .filter(|(m, it)| pct(**it) < 99.5 && !patterns::is_native_frame(mstr(*m)))
+            .filter(|(m, it)| pct(**it) < 99.5 && !patterns::is_native_frame(mstr(m)))
             .map(|(m, it)| (*m, *it))
             .collect(),
         60,

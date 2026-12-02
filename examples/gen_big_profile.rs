@@ -145,7 +145,7 @@ fn main() {
         .next()
         .cloned()
         .unwrap_or_default();
-    data.time_window_statistics = (0..WINDOWS as i32).map(|w| (w, first.clone())).collect();
+    data.time_window_statistics = (0..WINDOWS as i32).map(|w| (w, first)).collect();
     let bytes = data.encode_to_vec();
     std::fs::write(&out, &bytes).expect("scrittura fallita");
     eprintln!("scritto {out}: {:.1} MB", bytes.len() as f64 / 1e6);
