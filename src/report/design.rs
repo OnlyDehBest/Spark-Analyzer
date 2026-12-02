@@ -193,6 +193,10 @@ code{background:var(--g-bg2)}
 label.pick{flex-wrap:wrap;max-width:100%;white-space:normal;text-align:center}
 .pick .fmt{flex-basis:100%;justify-content:center}
 @media(max-width:700px){.panel>h2>a{margin-left:0;max-width:100%;white-space:normal}}
+.content{position:relative;z-index:0}
+.shell .content:has(.hcard)::before{display:block!important;content:"";position:absolute;left:50%;top:-80px;width:min(1400px,100vw);height:620px;transform:translateX(-50%);background:radial-gradient(55% 100% at 50% 0%,color-mix(in srgb,var(--acc) 17%,transparent),transparent 72%);pointer-events:none;z-index:-1}
+.hprev{-webkit-mask-image:linear-gradient(180deg,#000 48%,transparent 98%);mask-image:linear-gradient(180deg,#000 48%,transparent 98%)}
+.hprev .pvk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:1360px){.side .srv{display:none}}
 @media(max-width:900px){
 .sumcard,.sumcard.bad,.sumcard.wrn{padding:28px 24px}
