@@ -659,24 +659,15 @@ pub(crate) fn icon(name: &str) -> String {
 
 fn summary_html(s: &super::Summary) -> String {
     let t = crate::i18n::t;
+    let shown: Vec<&String> = s.lines.iter().skip(1).collect();
     let mut lines = String::new();
-    for (i, l) in s.lines.iter().enumerate() {
-        let _ = write!(
-            lines,
-            r#"<p class="{}">{}</p>"#,
-            if i == 0 { "l1" } else { "ln" },
-            esc(l)
-        );
+    for l in &shown {
+        let _ = write!(lines, r#"<p class="ln">{}</p>"#, esc(l));
     }
+    let copy: Vec<&str> = shown.iter().map(|l| l.as_str()).collect();
     format!(
-        r#"<section class="sumcard {lv}" id="riassunto"><div class="score" style="--p:{sc}" title="{tt}"><b>{sc}</b></div><div class="sumtxt">{lines}</div><button type="button" class="btn sec" id="copysum" data-text="{tx}" data-ok="{ok}" data-label="{lb}">{ic}<span>{lb}</span></button></section>"#,
-        lv = esc(&s.level),
-        sc = s.score,
-        tt = esc(t(
-            "Punteggio da 0 a 100 calcolato da TPS, MSPT, lag spike e gravità dei problemi trovati",
-            "Score from 0 to 100 computed from TPS, MSPT, lag spikes and severity of the problems found"
-        )),
-        tx = esc(&s.lines.join("\n")),
+        r#"<section class="sumcard" id="riassunto"><div class="sumtxt">{lines}</div><button type="button" class="btn sec" id="copysum" data-text="{tx}" data-ok="{ok}" data-label="{lb}">{ic}<span>{lb}</span></button></section>"#,
+        tx = esc(&copy.join("\n")),
         ok = t("Copiato!", "Copied!"),
         lb = t("Copia riassunto", "Copy summary"),
         ic = icon("clipboard"),

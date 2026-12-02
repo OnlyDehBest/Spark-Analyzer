@@ -120,19 +120,12 @@ code{font-family:var(--mono);font-size:.9em;background:var(--card3);border:0;bor
 .top .sub{margin:16px 0 0;font:12.5px/1.7 var(--mono);color:var(--muted);max-width:none}
 .top .actions{margin-top:18px}
 .unitbar{display:flex;align-items:center;gap:12px;margin:0 0 20px;color:var(--muted);font-size:13px}
-.sumcard,.sumcard.bad,.sumcard.wrn{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px 52px;align-items:center;margin:0 0 16px;padding:40px 44px;border:1px solid var(--line);border-radius:24px;background:var(--card)!important;box-shadow:none}
-.sumcard.bad{border-color:color-mix(in srgb,var(--crit) 55%,var(--line))}
-.sumcard.wrn{border-color:color-mix(in srgb,var(--med) 55%,var(--line))}
-.sumcard .score{--c:var(--ok);display:block;width:auto;height:auto;border-radius:0;background:none;filter:none;animation:none}
-.sumcard.wrn .score{--c:var(--med)}
-.sumcard.bad .score{--c:var(--crit)}
-.sumcard .score b{display:block;width:auto;height:auto;border-radius:0;background:none;font:700 clamp(96px,13vw,168px)/.85 Inter,sans-serif;letter-spacing:-.06em;color:var(--c)}
-.sumcard .score b::after{content:"/100";margin-left:10px;font:500 15px var(--mono);letter-spacing:0;color:var(--muted)}
+.sumcard,.sumcard.bad,.sumcard.wrn{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start;margin:0 0 16px;padding:36px 40px;border:1px solid var(--line);border-radius:24px;background:var(--card)!important;box-shadow:none}
 .sumtxt{min-width:0}
 .sumtxt .l1{margin:0 0 14px;font:12.5px/1.6 var(--mono);color:var(--muted)}
 .sumtxt .ln{margin:0 0 8px;font-size:15.5px;line-height:1.55;color:var(--fg)}
-.sumtxt .ln:nth-of-type(2){margin-bottom:14px;font:650 clamp(22px,2.6vw,32px)/1.2 Inter,sans-serif;letter-spacing:-.03em;color:var(--hd)}
-.sumcard #copysum{grid-column:2;justify-self:start;margin-top:8px;height:40px;font-size:13.5px}
+.sumtxt .ln:first-of-type{margin-bottom:14px;font:650 clamp(22px,2.6vw,32px)/1.2 Inter,sans-serif;letter-spacing:-.03em;color:var(--hd)}
+.sumcard #copysum{justify-self:start;margin-top:14px;height:40px;font-size:13.5px}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
 .kpi{padding:20px 22px;margin:0;border:1px solid var(--line);border-radius:20px;background:var(--card);box-shadow:none}
 .kpi .sl{font:500 12.5px Inter,sans-serif;text-transform:none;letter-spacing:0;color:var(--muted)}
@@ -169,8 +162,7 @@ td:first-child{font-weight:600;color:var(--hd)}
 footer.copy{margin-top:72px;padding-top:24px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;text-align:center}
 @media(max-width:1360px){.side .srv{display:none}}
 @media(max-width:900px){
-.sumcard,.sumcard.bad,.sumcard.wrn{grid-template-columns:minmax(0,1fr);padding:30px 26px}
-.sumcard #copysum{grid-column:1}
+.sumcard,.sumcard.bad,.sumcard.wrn{padding:28px 24px}
 .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:700px){
