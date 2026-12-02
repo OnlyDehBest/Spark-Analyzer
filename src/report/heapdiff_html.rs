@@ -165,10 +165,7 @@ pub fn render(c: &HeapComparison) -> String {
     }
     let _ = write!(
         b,
-        r#"<section class="sumcard {}" id="riassunto"><div class="score" style="--p:{}"><b>{}</b></div><div class="sumtxt"><p class="l1">{}</p>"#,
-        if bad { "bad" } else { "ok" },
-        if leaks > 0 { 22 } else { 92 },
-        if leaks > 0 { "!" } else { "✓" },
+        r#"<section class="sumcard" id="riassunto"><div class="sumtxt"><p class="ln">{}</p>"#,
         esc(&c.headline)
     );
     for line in &c.explanation {
