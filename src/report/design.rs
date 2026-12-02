@@ -207,6 +207,12 @@ label.pick{flex-wrap:wrap;max-width:100%;white-space:normal;text-align:center}
 .cert-med{color:var(--med);background:color-mix(in srgb,var(--med) 15%,transparent)}
 .cert-low{color:var(--crit);background:color-mix(in srgb,var(--crit) 15%,transparent)}
 .certl{color:var(--muted)}
+.usage{justify-content:center;align-items:center;gap:14px 0;margin:0 0 8px;padding-top:24px;border-top:1px solid var(--line);text-align:center}
+.usage .ust{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 34px;margin:0;border:0;text-align:center}
+.usage .ust+.ust{border-left:1px solid var(--line)}
+.usage .ust b,.usage .ust span:not(.usi){text-align:center}
+.hprev .pvh{justify-content:center;text-align:center}
+.hprev .pvk>div{text-align:center}
 @media(max-width:1360px){.side .srv{display:none}}
 @media(max-width:900px){
 .sumcard,.sumcard.bad,.sumcard.wrn{padding:28px 24px}
