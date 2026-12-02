@@ -1070,6 +1070,14 @@ pub fn render(r: &Report) -> String {
         icon("moon"),
         topbar(crate::i18n::t("Analisi profilo", "Profile analysis"))
     );
+    let actions = format!(
+        "{}{}",
+        copy_link_button(),
+        m.viewer_url
+            .as_ref()
+            .map(|v| format!(r#"<a class="btn" href="{0}" target="_blank" rel="noopener">{1}Apri nel viewer spark</a>"#, esc(v), icon("external")))
+            .unwrap_or_default()
+    );
     let _ = write!(
         b,
         r#"<div class="top"><div>{}<p class="sub">{}</p></div><div class="actions">{}</div></div>"#,
@@ -1090,17 +1098,14 @@ pub fn render(r: &Report) -> String {
                 m.spark_version,
                 fmt_utc(m.start_time),
                 m.plugin_count,
-                if m.comment.is_empty() { String::new() } else { format!(" · «{}»", m.comment) }
+                if m.comment.is_empty() {
+                    String::new()
+                } else {
+                    format!(" · «{}»", m.comment)
+                }
             )
         }),
-        format!(
-            "{}{}",
-            copy_link_button(),
-            m.viewer_url
-                .as_ref()
-                .map(|v| format!(r#"<a class="btn" href="{0}" target="_blank" rel="noopener">{1}Apri nel viewer spark</a>"#, esc(v), icon("external")))
-                .unwrap_or_default()
-        )
+        actions
     );
     if m.kind.contains("heap dump") {
         b.push_str(&hprof_beta_banner());
