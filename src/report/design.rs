@@ -228,6 +228,16 @@ code{border-radius:10px}
 .pill,.tag,.chip,button:not(.btn):not(.ghost):not(.seg button){border-radius:999px}
 .box,dl.kv,.cstats,.callout,.warnbox,.cs{border-radius:18px}
 .fb{border-radius:0 0 18px 18px}
+.side .recent,.side #recentside,.side .cmds{display:none!important}
+@media(min-width:701px){
+html{scroll-padding-top:132px}
+.shell .side:has(nav a+a+a),body.noside .side:has(nav a+a+a){flex-wrap:wrap;align-content:flex-start;height:auto;gap:0 12px;padding:9px 12px 8px 20px;border-radius:30px;overflow:visible}
+.side:has(nav a+a+a) .brand,.side:has(nav a+a+a) .status{min-height:40px}
+.side:has(nav a+a+a) .sidefoot{order:2;min-height:40px}
+.side:has(nav a+a+a) nav{order:3;flex:1 1 100%;height:auto;margin:7px 0 0;padding:7px 0 0;border-top:1px solid var(--g-line);flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;mask-image:none}
+.side:has(nav a+a+a) nav{gap:0}
+.side:has(nav a+a+a) nav a{height:34px;padding:0 10px;font-size:13px}
+}
 @media(max-width:1360px){.side .srv{display:none}}
 @media(max-width:900px){
 .sumcard,.sumcard.bad,.sumcard.wrn{padding:28px 24px}
