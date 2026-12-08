@@ -2,6 +2,10 @@
 
 ## Non ancora rilasciato
 
+### Link di spark che il server non riesce a scaricare
+- Se il server non riesce a scaricare un link di spark (per esempio un 404 che il browser non riceve),
+  il sito lo scarica dal browser e lo carica da sé; se anche il browser fallisce, mostra l'errore originale.
+
 ### Diagnosi più leggibile
 - La diagnosi mostra per impostazione predefinita solo ciò che consuma o stressa il server: i rilievi
   con almeno il 5% di consumo, quelli critici o alti, i picchi di lag e i problemi di JVM, memoria e

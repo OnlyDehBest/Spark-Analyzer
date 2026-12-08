@@ -873,7 +873,9 @@ function moved(n){sent+=n;prog(sent,f.size,sent/Math.max(.001,(Date.now()-t0)/10
 var off=Math.min(CH,f.size);await put(0,off);moved(off);var stop=false;
 async function lane(){while(!stop&&off<f.size){var a=off,b=Math.min(f.size,a+CH);off=b;try{await put(a,b)}catch(e){stop=true;throw e}moved(b-a)}}
 await Promise.all([lane(),lane(),lane()]);progOff();bt.textContent=M.analyzing;return fetch('/api/upload/finish?id='+id+'&to='+(to||'file')+'&size='+f.size+'&'+LQ,{method:'POST'})}
-document.getElementById('lform').addEventListener('submit',function(e){e.preventDefault();var v=document.getElementById('link').value.trim();if(!v){fail(M.pasteFirst);return}start(M.downloading);fetch('/api/link?'+LQ,{method:'POST',body:v}).then(done).catch(function(x){fail(M.lost+x)})});
+function linkKey(v){var m=v.match(/^(?:https?:\/\/)?[^\/\s]+\/([A-Za-z0-9_-]+)/);if(m)return m[1];return /^[A-Za-z0-9_-]{4,64}$/.test(v)?v:null}
+function viaBrowser(key,first){return fetch('https://spark-usercontent.lucko.me/'+encodeURIComponent(key)).then(function(r){if(!r.ok)throw new Error(first);return r.blob()}).then(function(b){if(!b.size)throw new Error(first);return upload(new File([b],key),'file')}).then(done).catch(function(){progOff();fail(first)})}
+document.getElementById('lform').addEventListener('submit',function(e){e.preventDefault();var v=document.getElementById('link').value.trim();if(!v){fail(M.pasteFirst);return}start(M.downloading);fetch('/api/link?'+LQ,{method:'POST',body:v}).then(body).then(function(j){if(j.id){location.href='/r/'+j.id+(LQ?'?'+LQ:'');return}var k=linkKey(v);if(!k){fail(j.error||M.unknown);return}return viaBrowser(k,j.error||M.unknown)}).catch(function(x){fail(M.lost+x)})});
 function send(f){if(!f)return;start(M.analyzingFile.replace('{f}',f.name).replace('{s}',(f.size/1048576).toFixed(1)));upload(f,'file').then(done).catch(function(x){progOff();fail(x&&x.message&&!/fetch|network|load failed/i.test(x.message)?x.message:M.lost+x)})}
 var drop=document.getElementById('drop'),file=document.getElementById('file');
 file.addEventListener('change',function(){send(file.files[0])});
