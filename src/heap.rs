@@ -81,6 +81,7 @@ const SERVER: &[&str] = &[
     "org.spigotmc.",
     "io.papermc.",
     "com.destroystokyo.",
+    "com.golem.paper.",
     "com.mojang.",
     "ca.spottedleaf.",
     "co.aikar.timings",

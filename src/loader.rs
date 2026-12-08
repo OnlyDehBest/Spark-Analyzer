@@ -202,7 +202,7 @@ fn download(bytebin: &str, key: &str) -> Result<(Vec<u8>, Hint)> {
     let bytes = resp
         .body_mut()
         .with_config()
-        .limit(512 * 1024 * 1024)
+        .limit(u64::MAX)
         .read_to_vec()
         .context(crate::i18n::t(
             "lettura della risposta fallita",

@@ -179,13 +179,24 @@ pub fn print(r: &Report, o: &CliOptions) {
             println!("  {l}");
         }
     }
+    println!(
+        "  {}",
+        p.dim(&super::reliability::summary_line(&r.reliability))
+    );
+    for n in &r.reliability.notes {
+        println!("    {}", p.dim(&format!("- {n}")));
+    }
 
     println!();
     println!("{}", p.h1("■ DIAGNOSI"));
     let mut shown = 0;
     let view = super::curate::view(&r.findings, o.all);
     let list: Vec<crate::rules::Finding> = if o.all {
-        r.findings.clone()
+        r.findings
+            .iter()
+            .filter(|f| !super::curate::is_redundant_overview(f))
+            .cloned()
+            .collect()
     } else {
         view.shown.clone()
     };
@@ -359,19 +370,6 @@ pub fn print(r: &Report, o: &CliOptions) {
             .collect();
         println!("{} {}", p.dim("Codice non di plugin:"), b.join(" · "));
     }
-
-    println!();
-    println!("{}", p.h2("■ METODI PIÙ COSTOSI (tempo proprio)"));
-    let mut t = table(&["Metodo", "% proprio", "% totale", "Sorgente"]);
-    for mm in a.methods.iter().take(o.top) {
-        t.add_row(vec![
-            Cell::new(short(&mm.method)),
-            num(mm.self_pct),
-            num(mm.incl_pct),
-            Cell::new(mm.source.clone().unwrap_or_default()),
-        ]);
-    }
-    println!("{t}");
 
     if !a.entity_types.is_empty() || !a.block_entity_types.is_empty() {
         println!();

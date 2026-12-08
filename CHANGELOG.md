@@ -6,10 +6,30 @@
 - Se il server non riesce a scaricare un link di spark (per esempio un 404 che il browser non riceve),
   il sito lo scarica dal browser e lo carica da sé; se anche il browser fallisce, mostra l'errore originale.
 
+### Affidabilità della diagnosi
+- Il report dice quanto fidarsi della diagnosi: livello alta, media o bassa, con i motivi. Si basa sul
+  numero di campioni, sulla durata, sul fatto che il server fosse davvero in lag, sulla quota di codice
+  non attribuibile e su un controllo di copertura: il lavoro campionato del main thread viene confrontato
+  con l'MSPT misurato nelle stesse finestre, e se non lo spiega il report lo dice.
+- Ogni rilievo con un impatto mostra il margine d'errore statistico; quelli con certezza media o bassa
+  sono segnalati accanto al titolo. L'affidabilità compare anche nel Markdown, nel terminale e nel JSON.
+
+### Nuova grafica
+- Sito e report ridisegnati da zero: intestazione a capsula, card arrotondate, accento corallo, tema
+  scuro predefinito (segue la preferenza del sistema), tema chiaro e layout per telefono rivisti.
+- Rimosso il punteggio di salute dal report e dall'anteprima della home: in cima restano la causa
+  principale e il primo intervento. Il punteggio resta nell'esportazione Markdown e nel terminale.
+
 ### Diagnosi più leggibile
 - La diagnosi mostra per impostazione predefinita solo ciò che consuma o stressa il server: i rilievi
   con almeno il 5% di consumo, quelli critici o alti, i picchi di lag e i problemi di JVM, memoria e
-  mondo. L'elenco è ordinato per consumo decrescente, con i critici e i picchi in testa.
+  mondo. L'elenco è ordinato per gravità: critici e picchi di lag in testa, poi Alto, Medio e Basso,
+  ciascuno per consumo decrescente.
+- Tolto il blocco «Panoramica» (TPS, MSPT, main thread: sono già nella riga di salute in cima) e la
+  riga «Stack tipico» dalle card; dai metodi più pesanti e dai percorsi più caldi spariscono i
+  frame interni della JVM e del sistema (`native.itable stub`, `libc.so.6`…).
+- Rimossa la sezione «Metodi più costosi» (e «Metodi per tempo totale») da HTML, terminale e
+  Markdown; resta «Percorsi più caldi», che nell'HTML ha ora una sezione propria.
 - Il resto (consumo sotto il 5%, consigli di configurazione generici, comando per il prossimo profilo,
   note informative) sta in un blocco chiuso che si apre con «mostra anche ciò che pesa poco»; nel
   terminale e negli export si ottiene con `--all`.
@@ -47,6 +67,10 @@
 - Pagina «Report non trovato» con il testo giusto (i report durano 30 giorni), icone del confronto
   heap nello stesso stile del resto del sito.
 - Intestazioni di sicurezza sulle pagine e descrizione per i motori di ricerca nella pagina privacy.
+- Meno falsi positivi nella diagnosi: il codice dei fork di Paper (`com.golem.paper`) e i frame
+  nativi (`native`, `libjvm.so`, `libc.so.6`) non finiscono più in «codice non associato a un plugin».
+- Il caricamento di chunk sincrono non è più «Alto» di default su un server sano quando costa meno
+  di 0,1 ms/tick; resta «Alto» o «Critico» se il server è in lag.
 
 ### Ricerca su Google
 - Titolo e descrizione della home pensati per la ricerca «spark analyzer», robots.txt, sitemap,
@@ -72,7 +96,8 @@
   da molti GB: il file viene letto a pezzi senza caricarlo tutto in memoria (circa 1,5 GB/s sul
   computer), con la percentuale di lettura; poi si ottengono lo stesso report e lo stesso confronto
   degli heap summary.
-- Nell'app sul server l'upload dell'heap dump viene letto mentre arriva, senza limite di 512 MB.
+- Nell'app sul server l'upload dell'heap dump viene letto mentre arriva, e nessun upload o link
+  ha più il limite di 512 MB.
 - Heap summary analizzati più in fretta e confronto tra heap con risultato sempre uguale.
 
 ### Velocità

@@ -1118,8 +1118,17 @@ pub fn block_entity_type(node: &Node) -> Option<String> {
     Some(simple.to_string())
 }
 
+/// Frame interni della JVM o del sistema (`native.itable stub`, `libc.so.6`): non sono codice su cui si può agire.
+pub fn is_native_frame(name: &str) -> bool {
+    name == "native"
+        || name.starts_with("native.")
+        || (name.starts_with("lib") && (name.contains(".so.") || name.ends_with(".so")))
+}
+
 pub fn package_bucket(class: &str) -> &'static str {
-    if class.is_empty() {
+    // shortcut: shared libs matched as libX.so[.N] only, upgrade if ld-linux or other names show up as unknown
+    let shared_lib = class.starts_with("lib") && class.split('.').nth(1) == Some("so");
+    if class.is_empty() || class == "native" || shared_lib {
         return crate::i18n::t("Nativo (JVM/OS)", "Native (JVM/OS)");
     }
     if class.starts_with("net.minecraft.") || class.starts_with("com.mojang.") {
@@ -1131,6 +1140,7 @@ pub fn package_bucket(class: &str) -> &'static str {
             "org.spigotmc.",
             "io.papermc.",
             "com.destroystokyo.paper.",
+            "com.golem.paper.",
             "ca.spottedleaf.",
             "net.md_5.bungee.",
             "gg.pufferfish.",
@@ -1172,5 +1182,26 @@ pub fn package_bucket(class: &str) -> &'static str {
         crate::i18n::t("Librerie", "Libraries")
     } else {
         crate::i18n::t("Sconosciuto", "Unknown")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::package_bucket;
+
+    #[test]
+    fn fork_and_native_frames_are_not_unknown() {
+        assert_eq!(
+            package_bucket("com.golem.paper.ChunkPosMap"),
+            package_bucket("io.papermc.paper.Foo")
+        );
+        assert_eq!(package_bucket("native"), package_bucket(""));
+        assert_eq!(package_bucket("libjvm.so"), package_bucket(""));
+        assert_eq!(package_bucket("libc.so.6"), package_bucket(""));
+        assert_ne!(package_bucket("com.so.plugin.Foo"), package_bucket(""));
+        assert_ne!(
+            package_bucket("com.example.plugin.Foo"),
+            package_bucket("native")
+        );
     }
 }

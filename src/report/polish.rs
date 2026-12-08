@@ -321,4 +321,12 @@ footer.copy a,footer.copy .cklink{white-space:nowrap}
 .drop .dicon{width:40px;height:40px;border-radius:8px;background:var(--card3);border:1px solid var(--line);color:var(--acc)!important;box-shadow:none}
 .drop .dicon svg{width:18px;height:18px}
 .top .sub a{text-decoration:underline;text-underline-offset:3px}
+:root{color-scheme:dark}
+[data-theme=light]{color-scheme:light}
+a:focus-visible,button:focus-visible,summary:focus-visible,select:focus-visible,[tabindex]:focus-visible,input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:-1px}
+input[type=text],input[type=search],input[type=url],input:not([type]){text-overflow:ellipsis}
+.panel table td,.panel table th,.kpis .v,.stat b{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(max-width:700px){.sumcard{flex-direction:column;align-items:stretch;gap:14px;padding:16px}.sumcard .score{align-self:flex-start}.sumcard #copysum{width:100%;justify-content:center}}
 "#;

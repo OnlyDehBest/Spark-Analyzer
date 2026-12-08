@@ -52,6 +52,17 @@ pub fn render(r: &Report) -> String {
         }
     }
     let _ = writeln!(o);
+    let _ = writeln!(
+        o,
+        "_{}_\n",
+        super::reliability::summary_line(&r.reliability)
+    );
+    for n in &r.reliability.notes {
+        let _ = writeln!(o, "- {}", esc(n));
+    }
+    if !r.reliability.notes.is_empty() {
+        let _ = writeln!(o);
+    }
 
     let _ = writeln!(o, "## Diagnosi\n");
     for f in &r.shown_findings() {
@@ -157,20 +168,6 @@ pub fn render(r: &Report) -> String {
                     esc(&hz.join("; "))
                 );
             }
-        }
-        let _ = writeln!(
-            o,
-            "\n## Metodi più costosi\n\n| Metodo | % proprio | % totale | Sorgente |\n|---|---:|---:|---|"
-        );
-        for mm in a.methods.iter().take(30) {
-            let _ = writeln!(
-                o,
-                "| `{}` | {} | {} | {} |",
-                mm.method,
-                fmt_num(mm.self_pct),
-                fmt_num(mm.incl_pct),
-                mm.source.clone().unwrap_or_default()
-            );
         }
         if !a.entity_types.is_empty() {
             let _ = writeln!(o, "\n## Entità più costose\n\n| Entità | % |\n|---|---:|");

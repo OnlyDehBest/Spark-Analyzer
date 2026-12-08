@@ -231,17 +231,6 @@ impl<'a> Ctx<'a> {
                 ms.join(", ")
             ));
         }
-        if !c.example_stack.is_empty() {
-            ev.push(tf!(
-                "Stack tipico: {}",
-                "Typical stack: {}",
-                c.example_stack
-                    .iter()
-                    .map(|s| s.trim().trim_start_matches("↳ ").to_string())
-                    .collect::<Vec<_>>()
-                    .join(" → ")
-            ));
-        }
         ev
     }
 
@@ -349,8 +338,8 @@ impl<'a> Ctx<'a> {
             ),
             (None, None) => {
                 return crate::i18n::t(
-                    "Nessun plugin compare nello stack di questa categoria: il lavoro parte dal server stesso (vedi «Stack tipico» qui sopra), quindi la correzione passa dalla configurazione o dal mondo, non da un plugin",
-                    "No plugin appears on the stack of this category: the work comes from the server itself (see “Typical stack” above), so the fix is in the configuration or the world, not in a plugin",
+                    "Nessun plugin compare nello stack di questa categoria: il lavoro parte dal server stesso, quindi la correzione passa dalla configurazione o dal mondo, non da un plugin",
+                    "No plugin appears on the stack of this category: the work comes from the server itself, so the fix is in the configuration or the world, not in a plugin",
                 )
                 .to_string();
             }
@@ -652,15 +641,15 @@ pub fn diagnose_with_config(a: &Analysis, p: &Profile) -> (Vec<Finding>, Vec<Con
         if let Some(th) = p.ticked_threshold() {
             ev.push(tf!("Il profilo è stato avviato con --only-ticks-over {th}: nessun tick ha superato {th} ms durante la registrazione", "The profile was started with --only-ticks-over {th}: no tick exceeded {th} ms while recording"));
         }
-        if let Some(td) = p.meta.thread_dumper.as_ref() {
-            if !td.patterns.is_empty() || !td.ids.is_empty() {
-                ev.push(tf!(
-                    "Filtro thread attivo: {:?} {:?}",
-                    "Active thread filter: {:?} {:?}",
-                    td.patterns,
-                    td.ids
-                ));
-            }
+        if let Some(td) = p.meta.thread_dumper.as_ref()
+            && (!td.patterns.is_empty() || !td.ids.is_empty())
+        {
+            ev.push(tf!(
+                "Filtro thread attivo: {:?} {:?}",
+                "Active thread filter: {:?} {:?}",
+                td.patterns,
+                td.ids
+            ));
         }
         out.push(Finding {
             severity: Severity::Info,
@@ -2176,15 +2165,23 @@ fn category_rules(c: &Ctx, out: &mut Vec<Finding>) {
             }
         }
         let hazard = rule.cat.is_sync_hazard();
-        let severity = if hazard && cs.pct >= 1.0 && rule.cat != Cat::ChunkGen {
-            if c.lagging {
-                Severity::Critico
+        // chunk loading costs what it loads: on a healthy server under 0.1 ms/tick it is not a spike risk
+        let negligible_chunk_load = rule.cat == Cat::ChunkLoadSync
+            && !c.lagging
+            && c.a
+                .main
+                .busy_per_tick
+                .is_some_and(|b| b * cs.pct / 100.0 < 0.1);
+        let severity =
+            if hazard && cs.pct >= 1.0 && rule.cat != Cat::ChunkGen && !negligible_chunk_load {
+                if c.lagging {
+                    Severity::Critico
+                } else {
+                    Severity::Alto
+                }
             } else {
-                Severity::Alto
-            }
-        } else {
-            c.sev(cs.pct)
-        };
+                c.sev(cs.pct)
+            };
         out.push(Finding {
             severity,
             area: "Main thread".into(),

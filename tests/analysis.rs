@@ -173,6 +173,25 @@ fn unattributed_spike_explains_cause_instead_of_empty_lists() {
 }
 
 #[test]
+fn negligible_chunk_load_on_a_healthy_server_is_not_high() {
+    let bytes = fixture::sample().encode_to_vec();
+    let mut p = Profile::from_proto(sparkscope::proto::SamplerData::decode(&*bytes).unwrap());
+    let ps = p.meta.platform_statistics.as_mut().unwrap();
+    ps.tps = None;
+    ps.mspt = None;
+    let mut a = analysis::analyze(&p);
+    a.windows.clear();
+    a.main.busy_per_tick = Some(0.1);
+    let r = report::build(&p, a, "test", None, "profilo CPU (sampler)");
+    let f = r
+        .findings
+        .iter()
+        .find(|f| f.title.contains("Caricamento di chunk sincrono"))
+        .expect("finding chunk load");
+    assert!(f.severity > Severity::Alto, "{:?}", f.severity);
+}
+
+#[test]
 fn findings_cover_main_causes() {
     let r = build();
     let titles: Vec<&str> = r.findings.iter().map(|f| f.title.as_str()).collect();
@@ -478,7 +497,8 @@ fn health_summary_score_and_lines() {
     assert!(s.cause.is_some() && s.action.is_some());
     assert!(!s.lines.iter().any(|l| l.contains('⟪')));
     let html = report::html::render(&r);
-    assert!(html.contains(r#"id="copysum""#) && html.contains("class=\"score\""));
+    assert!(html.contains(r#"id="copysum""#));
+    assert!(!html.contains("class=\"score\"") && !html.contains("Salute "));
     assert!(report::markdown::render(&r).contains(&format!("**Salute {}/100", s.score)));
 }
 
@@ -754,11 +774,11 @@ fn html_diagnosis_shows_consumers_first_and_folds_the_rest() {
         at("Accesso a database sincrono sul main thread"),
         at("Caricamento di chunk sincrono sul main thread"),
         at("finestre su"),
+        at("JVM, memoria e CPU da rivedere"),
         at("intelligenza artificiale dei mob"),
         at("Gli hopper consumano molto tempo"),
         at("Villager e POI pesanti"),
         at("Salvataggio dei chunk / autosave pesante"),
-        at("JVM, memoria e CPU da rivedere"),
     ];
     assert!(
         order.windows(2).all(|w| w[0] < w[1]),
@@ -835,4 +855,88 @@ fn markdown_and_config_follow_the_consumer_view() {
     assert!(md_all.contains("Comando consigliato per il prossimo profilo"));
     assert!(!md_all.contains("rilievi non mostrati"));
     assert_eq!(r.shown_config_changes().len(), r.config_changes.len());
+}
+
+fn build_with(edit: impl FnOnce(&mut sparkscope::proto::SamplerData)) -> report::Report {
+    let mut data = fixture::sample();
+    edit(&mut data);
+    let bytes = data.encode_to_vec();
+    let data = sparkscope::proto::SamplerData::decode(&*bytes).unwrap();
+    let p = Profile::from_proto(data);
+    let a = analysis::analyze(&p);
+    report::build(&p, a, "test", None, "profilo CPU (sampler)")
+}
+
+#[test]
+fn reliability_is_high_for_a_consistent_profile() {
+    let r = build();
+    let rel = &r.reliability;
+    assert_eq!(
+        rel.level,
+        report::reliability::Level::High,
+        "{:?}",
+        rel.notes
+    );
+    assert!(rel.samples > 100_000, "{}", rel.samples);
+    let c = rel.coverage.expect("window stats present");
+    assert!((0.9..=1.2).contains(&c), "coverage {c}");
+    assert!(rel.lagging && rel.notes.is_empty());
+    let json = serde_json::to_string(&r).unwrap();
+    assert!(json.contains("\"reliability\""));
+}
+
+#[test]
+fn reliability_drops_when_sampled_work_does_not_explain_mspt() {
+    let r = build_with(|d| {
+        for w in d.time_window_statistics.values_mut() {
+            w.mspt_median *= 3.0;
+        }
+    });
+    let rel = &r.reliability;
+    assert_eq!(rel.level, report::reliability::Level::Low);
+    assert!(rel.coverage.is_some_and(|c| c < 0.5));
+    assert!(
+        rel.notes.iter().any(|n| n.contains("MSPT")),
+        "{:?}",
+        rel.notes
+    );
+}
+
+#[test]
+fn finding_certainty_is_derived_from_the_report() {
+    let r = build();
+    let top = r
+        .findings
+        .iter()
+        .find(|f| f.impact_pct > 0.0)
+        .expect("a finding with impact");
+    let c = report::reliability::certainty(&r.reliability, top).expect("certainty");
+    assert_eq!(c.level, report::reliability::Level::High);
+    assert!(c.margin_pp < 0.5, "{}", c.margin_pp);
+}
+
+#[test]
+fn reliability_is_rendered_in_html_markdown_and_terminal_text() {
+    let r = build();
+    let html = report::html::render(&r);
+    assert!(html.contains(r#"<section class="rel rel-high" id="affidabilita">"#));
+    assert!(html.contains("Certezza: alta") || html.contains("Certainty: high"));
+    assert!(!html.contains(r#"class="cert cert-"#));
+    let md = report::markdown::render(&r);
+    assert!(
+        md.contains("Affidabilità della diagnosi: alta")
+            || md.contains("Diagnosis reliability: high")
+    );
+
+    let weak = build_with(|d| {
+        for w in d.time_window_statistics.values_mut() {
+            w.mspt_median *= 3.0;
+        }
+    });
+    let html = report::html::render(&weak);
+    assert!(html.contains(r#"<section class="rel rel-low" id="affidabilita">"#));
+    assert!(html.contains(r#"<ul class="reln">"#));
+    assert!(html.contains(r#"class="cert cert-low""#));
+    let md = report::markdown::render(&weak);
+    assert!(md.contains("MSPT"));
 }

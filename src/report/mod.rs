@@ -3,11 +3,13 @@ pub mod chrono;
 pub mod cli;
 pub mod config_txt;
 pub mod curate;
+pub mod design;
 pub mod heapdiff_html;
 pub mod html;
 pub mod localize;
 pub mod markdown;
 pub mod polish;
+pub mod reliability;
 
 use serde::Serialize;
 
@@ -223,6 +225,7 @@ pub struct Report {
     pub plugins: Vec<(String, String)>,
     pub alloc: Option<crate::alloc::AllocReport>,
     pub summary: Summary,
+    pub reliability: reliability::Reliability,
     pub config_changes: Vec<ConfigChange>,
     #[serde(skip)]
     pub all: bool,
@@ -231,7 +234,11 @@ pub struct Report {
 impl Report {
     pub fn shown_findings(&self) -> Vec<Finding> {
         if self.all {
-            self.findings.clone()
+            self.findings
+                .iter()
+                .filter(|f| !curate::is_redundant_overview(f))
+                .cloned()
+                .collect()
         } else {
             curate::view(&self.findings, false).shown
         }
@@ -498,6 +505,7 @@ pub fn build(
         })
         .collect();
     let summary = summarize(&meta, &a, &findings);
+    let reliability = reliability::assess(p, &a, &meta);
     Report {
         meta,
         findings,
@@ -506,6 +514,7 @@ pub fn build(
         plugins,
         alloc,
         summary,
+        reliability,
         config_changes,
         all: false,
     }

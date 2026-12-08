@@ -47,9 +47,8 @@ da terminale.
   allocano di più, punti di allocazione (il metodo del plugin o del server e la classe Java che crea
   l'oggetto), schemi di codice riconosciuti (stringhe, Stream, boxing, Location/Vector, copie di
   ItemStack, collezioni, regex…) con il consiglio per ognuno e il collegamento con il GC.
-- **Punteggio di salute**: in cima al report un voto da 0 a 100 calcolato da TPS, MSPT, lag spike e
-  gravità dei problemi, con causa principale e primo intervento in tre righe (pulsante *Copia riassunto*
-  per incollarlo su Discord o in un ticket).
+- **Riassunto**: in cima al report la causa principale e il primo intervento (pulsante *Copia riassunto*
+  per incollarli su Discord o in un ticket).
 - **Configurazioni da ottimizzare in un .txt**: link «Scarica le N configurazioni da cambiare (.txt)» accanto
   al titolo Diagnosi (oppure `--config FILE` da terminale). Per ogni impostazione: file, valore attuale, valore
   consigliato, il problema del profilo da cui nasce e una nota; le righe con [!] cambiano il gameplay.

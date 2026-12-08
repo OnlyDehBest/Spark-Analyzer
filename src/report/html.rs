@@ -478,7 +478,7 @@ pub(crate) const LOGO_SVG_LAG: &str = r##"<svg viewBox="0 0 32 32" width="32" he
 pub(crate) fn logo_svg(lag: bool) -> &'static str {
     if lag { LOGO_SVG_LAG } else { LOGO_SVG }
 }
-pub(crate) const FAVICON: &str = r##"<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin><style>@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter.woff2) format('woff2')}@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url(fonts/mono.woff2) format('woff2')}</style><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='.5' y='.5' width='31' height='31' rx='9' fill='%231a1a1a' stroke='%23333'/%3E%3Ccircle cx='14' cy='14' r='7.2' fill='none' stroke='%23fafafa' stroke-width='2.2'/%3E%3Cpath d='M19.4 19.4L24.6 24.6' stroke='%23fafafa' stroke-width='2.8' stroke-linecap='round'/%3E%3Cpath d='M9 14.4h2.1l1.4-3.2l2.2 5.9l1.6-3.8H19' fill='none' stroke='%23a3e635' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">"##;
+pub(crate) const FAVICON: &str = r##"<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin><style>@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter.woff2) format('woff2')}@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url(fonts/mono.woff2) format('woff2')}</style><script>try{var t=localStorage.getItem('sparkscope-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='.5' y='.5' width='31' height='31' rx='9' fill='%231a1a1a' stroke='%23333'/%3E%3Ccircle cx='14' cy='14' r='7.2' fill='none' stroke='%23fafafa' stroke-width='2.2'/%3E%3Cpath d='M19.4 19.4L24.6 24.6' stroke='%23fafafa' stroke-width='2.8' stroke-linecap='round'/%3E%3Cpath d='M9 14.4h2.1l1.4-3.2l2.2 5.9l1.6-3.8H19' fill='none' stroke='%23a3e635' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">"##;
 
 pub(crate) fn topbar(page: &str) -> String {
     format!(
@@ -657,26 +657,34 @@ pub(crate) fn icon(name: &str) -> String {
     )
 }
 
+fn reliability_html(r: &super::reliability::Reliability) -> String {
+    let mut b = format!(
+        r#"<section class="rel rel-{}" id="affidabilita"><p class="relh">{}</p>"#,
+        r.level.class(),
+        esc(&super::reliability::summary_line(r))
+    );
+    if !r.notes.is_empty() {
+        b.push_str(r#"<ul class="reln">"#);
+        for n in &r.notes {
+            let _ = write!(b, "<li>{}</li>", esc(n));
+        }
+        b.push_str("</ul>");
+    }
+    b.push_str("</section>");
+    b
+}
+
 fn summary_html(s: &super::Summary) -> String {
     let t = crate::i18n::t;
+    let shown: Vec<&String> = s.lines.iter().skip(1).collect();
     let mut lines = String::new();
-    for (i, l) in s.lines.iter().enumerate() {
-        let _ = write!(
-            lines,
-            r#"<p class="{}">{}</p>"#,
-            if i == 0 { "l1" } else { "ln" },
-            esc(l)
-        );
+    for l in &shown {
+        let _ = write!(lines, r#"<p class="ln">{}</p>"#, esc(l));
     }
+    let copy: Vec<&str> = shown.iter().map(|l| l.as_str()).collect();
     format!(
-        r#"<section class="sumcard {lv}" id="riassunto"><div class="score" style="--p:{sc}" title="{tt}"><b>{sc}</b></div><div class="sumtxt">{lines}</div><button type="button" class="btn sec" id="copysum" data-text="{tx}" data-ok="{ok}" data-label="{lb}">{ic}<span>{lb}</span></button></section>"#,
-        lv = esc(&s.level),
-        sc = s.score,
-        tt = esc(t(
-            "Punteggio da 0 a 100 calcolato da TPS, MSPT, lag spike e gravità dei problemi trovati",
-            "Score from 0 to 100 computed from TPS, MSPT, lag spikes and severity of the problems found"
-        )),
-        tx = esc(&s.lines.join("\n")),
+        r#"<section class="sumcard" id="riassunto"><div class="sumtxt">{lines}</div><button type="button" class="btn sec" id="copysum" data-text="{tx}" data-ok="{ok}" data-label="{lb}">{ic}<span>{lb}</span></button></section>"#,
+        tx = esc(&copy.join("\n")),
         ok = t("Copiato!", "Copied!"),
         lb = t("Copia riassunto", "Copy summary"),
         ic = icon("clipboard"),
@@ -829,8 +837,24 @@ fn alloc_html(al: &crate::alloc::AllocReport) -> String {
 
 const CONFIG_ITEMS_SHOWN: usize = 3;
 
-fn finding_html(f: &Finding, hide: &str, gain_factor: Option<f64>) -> String {
+fn finding_html(
+    f: &Finding,
+    hide: &str,
+    gain_factor: Option<f64>,
+    rel: &super::reliability::Reliability,
+) -> String {
     let mut b = String::new();
+    let cert = super::reliability::certainty(rel, f);
+    let cert_pill = match cert {
+        Some(c) if c.level != super::reliability::Level::High => format!(
+            r#"<em class="cert cert-{}" title="{}">{} {}</em>"#,
+            c.level.class(),
+            esc(&super::reliability::certainty_line(&c, rel.samples)),
+            crate::i18n::t("Certezza", "Certainty"),
+            c.level.label()
+        ),
+        _ => String::new(),
+    };
     let impact = if f.impact_pct > 0.0 {
         let gain = gain_factor
             .map(|k| f.impact_pct * k)
@@ -851,14 +875,21 @@ fn finding_html(f: &Finding, hide: &str, gain_factor: Option<f64>) -> String {
         .unwrap_or_default();
     let _ = write!(
         b,
-        r#"<details class="finding {}{hide}"><summary><span class="sev">{}</span><span class="ft">{}</span><span class="area">{}</span>{impact}{first_action}</summary><div class="fb">"#,
+        r#"<details class="finding {}{hide}"><summary><span class="sev">{}</span><span class="ft">{}{cert_pill}</span><span class="area">{}</span>{impact}{first_action}</summary><div class="fb">"#,
         sev_class(f.severity),
         f.severity.label(),
         esc(&f.title),
         esc(&f.area)
     );
-    if !f.evidence.is_empty() {
+    if !f.evidence.is_empty() || cert.is_some() {
         b.push_str("<ul class=\"ev\">");
+        if let Some(c) = cert {
+            let _ = write!(
+                b,
+                r#"<li class="certl">{}</li>"#,
+                esc(&super::reliability::certainty_line(&c, rel.samples))
+            );
+        }
         for e in &f.evidence {
             let _ = write!(b, "<li>{}</li>", pv_html(&esc(e)));
         }
@@ -1038,7 +1069,7 @@ pub fn render(r: &Report) -> String {
         ("spike", "line", "Lag spike"),
         ("flame", "flame", "Flamegraph"),
         ("albero", "tree", "Albero chiamate"),
-        ("metodi", "list", "Metodi"),
+        ("percorsi", "list", "Percorsi caldi"),
         ("entita", "cube", "Entità"),
         ("thread", "stack", "Thread"),
         ("macchina", "cube", "Macchina e risorse"),
@@ -1079,6 +1110,14 @@ pub fn render(r: &Report) -> String {
         icon("moon"),
         topbar(crate::i18n::t("Analisi profilo", "Profile analysis"))
     );
+    let actions = format!(
+        "{}{}",
+        copy_link_button(),
+        m.viewer_url
+            .as_ref()
+            .map(|v| format!(r#"<a class="btn" href="{0}" target="_blank" rel="noopener">{1}Apri nel viewer spark</a>"#, esc(v), icon("external")))
+            .unwrap_or_default()
+    );
     let _ = write!(
         b,
         r#"<div class="top"><div>{}<p class="sub">{}</p></div><div class="actions">{}</div></div>"#,
@@ -1099,17 +1138,14 @@ pub fn render(r: &Report) -> String {
                 m.spark_version,
                 fmt_utc(m.start_time),
                 m.plugin_count,
-                if m.comment.is_empty() { String::new() } else { format!(" · «{}»", m.comment) }
+                if m.comment.is_empty() {
+                    String::new()
+                } else {
+                    format!(" · «{}»", m.comment)
+                }
             )
         }),
-        format!(
-            "{}{}",
-            copy_link_button(),
-            m.viewer_url
-                .as_ref()
-                .map(|v| format!(r#"<a class="btn" href="{0}" target="_blank" rel="noopener">{1}Apri nel viewer spark</a>"#, esc(v), icon("external")))
-                .unwrap_or_default()
-        )
+        actions
     );
     if m.kind.contains("heap dump") {
         b.push_str(&hprof_beta_banner());
@@ -1142,6 +1178,7 @@ pub fn render(r: &Report) -> String {
         );
     }
     b.push_str(&summary_html(&r.summary));
+    b.push_str(&reliability_html(&r.reliability));
     let _ = write!(b, r#"<section class="kpis">{cards}</section>"#);
     if let Some(th) = m.ticked_threshold {
         let _ = write!(
@@ -1198,7 +1235,7 @@ pub fn render(r: &Report) -> String {
         None
     };
     for f in &view.shown {
-        b.push_str(&finding_html(f, "", gain_factor));
+        b.push_str(&finding_html(f, "", gain_factor, &r.reliability));
     }
     if hidable > 0 {
         let _ = write!(
@@ -1210,7 +1247,7 @@ pub fn render(r: &Report) -> String {
             ))
         );
         for f in view.rest.iter().chain(view.notes.iter()) {
-            b.push_str(&finding_html(f, " hidable", gain_factor));
+            b.push_str(&finding_html(f, " hidable", gain_factor, &r.reliability));
         }
         b.push_str("</div>");
     }
@@ -1446,43 +1483,7 @@ pub fn render(r: &Report) -> String {
             crate::i18n::t("proprio", "self")
         );
 
-        let _ = write!(
-            b,
-            r#"<section id="metodi"><h2>Metodi più costosi</h2><input class="tfilter" data-t="mt" placeholder="Filtra…"><table class="sortable" id="mt"><thead><tr><th>Metodo</th><th class="n">{}</th><th class="n">{}</th><th>Sorgente</th></tr></thead><tbody>"#,
-            crate::i18n::t("Proprio", "Own"),
-            crate::i18n::t("Totale", "Total")
-        );
-        for mm in &a.methods {
-            let _ = write!(
-                b,
-                r#"<tr><td><code title="{}">{}</code></td><td class="n">{}</td><td class="n">{}</td><td>{}</td></tr>"#,
-                esc(&mm.method),
-                esc(&short(&mm.method)),
-                pvh(mm.self_pct),
-                pvh(mm.incl_pct),
-                esc(&mm.source.clone().unwrap_or_default())
-            );
-        }
-        b.push_str("</tbody></table>");
-        let _ = write!(
-            b,
-            r#"<h3>Metodi per tempo totale (inclusi i chiamati)</h3><table class="sortable"><thead><tr><th>Metodo</th><th class="n">{}</th><th class="n">{}</th><th>Sorgente</th></tr></thead><tbody>"#,
-            crate::i18n::t("Totale", "Total"),
-            crate::i18n::t("Proprio", "Own")
-        );
-        for mm in a.methods_inclusive.iter().take(40) {
-            let _ = write!(
-                b,
-                r#"<tr><td><code title="{}">{}</code></td><td class="n">{}</td><td class="n">{}</td><td>{}</td></tr>"#,
-                esc(&mm.method),
-                esc(&short(&mm.method)),
-                pvh(mm.incl_pct),
-                pvh(mm.self_pct),
-                esc(&mm.source.clone().unwrap_or_default())
-            );
-        }
-        b.push_str("</tbody></table>");
-        b.push_str("<h3>Percorsi più caldi</h3><ol class=\"paths\">");
+        b.push_str("<section id=\"percorsi\"><h2>Percorsi più caldi</h2><ol class=\"paths\">");
         for h in a.hot_paths.iter().take(15) {
             let tag = [h.cat.clone(), h.owner.clone()]
                 .into_iter()
@@ -1653,7 +1654,7 @@ pub fn render(r: &Report) -> String {
         ("spike", "line"),
         ("flame", "flame"),
         ("albero", "tree"),
-        ("metodi", "list"),
+        ("percorsi", "list"),
         ("entita", "cube"),
         ("thread", "stack"),
         ("macchina", "cube"),
@@ -1668,11 +1669,10 @@ pub fn render(r: &Report) -> String {
         );
     }
     let page = format!(
-        "<!doctype html><html lang=\"it\" data-theme=\"dark\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><meta name=\"theme-color\" content=\"#0b0b0c\">{}<title>{}</title><style>{}{}</style></head><body>{}<script>{}{}</script>{}</body></html>",
+        "<!doctype html><html lang=\"it\" data-theme=\"dark\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><meta name=\"theme-color\" content=\"#0b0b0c\">{}<title>{}</title><style>{}</style></head><body>{}<script>{}{}</script>{}</body></html>",
         FAVICON,
         esc(&title),
-        CSS,
-        super::polish::POLISH_CSS,
+        super::design::layered(&[CSS, super::polish::POLISH_CSS]),
         b,
         ANIM_JS,
         JS,
