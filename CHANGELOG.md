@@ -2,6 +2,12 @@
 
 ## Non ancora rilasciato
 
+### Versione visibile e report sempre aggiornati
+- In alto a destra la versione mostra anche il commit (per esempio `v1.0.0+ed4347a`), così si vede subito quale
+  build è online.
+- I report non restano più in cache nel browser per un'ora: dopo un aggiornamento del sito si vede subito la grafica
+  nuova.
+
 ### Allineamento dei testi
 - Il pulsante di scelta del file non esce più dai bordi su mobile e il badge BETA va a capo.
 - Testo di badge, pulsante di chiusura e pulsanti centrato meglio nelle pillole, banner delle novità compreso.

@@ -642,7 +642,7 @@ fn handle(mut req: Request, st: &State) {
             let id = p[3..].trim_end_matches('/').to_string();
             match report_html(st, &id, lang, &query_param(&url, "w").unwrap_or_default()) {
                 Some(Ok(h)) => page_resp(&h, gz)
-                    .with_header(header("Cache-Control", "private, max-age=3600"))
+                    .with_header(header("Cache-Control", "private, no-cache"))
                     .with_header(header("X-Robots-Tag", "noindex")),
                 Some(Err(e)) => html_resp(
                     format!("<pre>{}</pre>", crate::report::html::esc(&format!("{e:#}"))),

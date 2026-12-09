@@ -265,7 +265,7 @@ pub fn shell(p: &Page) -> String {
         icon("plus"),
         crate::i18n::t("Nuova analisi", "New analysis"),
         p.side_extra,
-        env!("CARGO_PKG_VERSION"),
+        build_label(),
         crate::report::html::lang_to(),
         esc(p.lang_switch),
         crate::report::html::lang_to().to_ascii_uppercase(),
@@ -281,6 +281,13 @@ pub fn shell(p: &Page) -> String {
         p.script,
         module
     )
+}
+
+pub fn build_label() -> String {
+    match option_env!("GITHUB_SHA") {
+        Some(sha) if sha.len() >= 7 => format!("{}+{}", env!("CARGO_PKG_VERSION"), &sha[..7]),
+        _ => env!("CARGO_PKG_VERSION").to_string(),
+    }
 }
 
 pub fn spark_commands_html() -> String {
