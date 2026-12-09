@@ -2,10 +2,13 @@
 
 ## Non ancora rilasciato
 
-### Effetto liquid glass
-- Barra in alto, selettore, banner, nota cookie, pulsanti secondari e analisi recenti hanno un vetro quasi
-  trasparente con rifrazione ai bordi e filo di luce. La rifrazione richiede Chrome o Edge; altrove resta il vetro
-  senza deformazione. Con la trasparenza ridotta nel sistema torna lo sfondo pieno.
+### Grafica più sobria
+- Rimosso l'effetto liquid glass con rifrazione: la barra in alto ha solo un vetro leggero, con sfondo pieno se il
+  sistema riduce la trasparenza.
+- Report: la causa principale è l'elemento dominante e il titolo è una riga; i rilievi hanno il bordo colorato per
+  severità, l'impatto in evidenza, l'azione consigliata su due righe e non mostrano più il tag "Main thread".
+- Navigazione su una sola riga, grigi neutri con un solo accento, numeri allineati, barre della tabella in grigio e
+  sfondo senza sfumature.
 
 ### Analisi recenti
 - Da computer l'elenco delle analisi recenti ora compare in fondo alla pagina iniziale.
