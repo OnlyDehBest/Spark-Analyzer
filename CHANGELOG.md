@@ -2,6 +2,10 @@
 
 ## Non ancora rilasciato
 
+### Niente più sfondo blu sui problemi della diagnosi
+- Aprendo un problema lo sfondo della riga non diventa più blu: è un velo neutro, solo con il mouse, e segue gli angoli
+  arrotondati. Su telefono non resta attaccato dopo il tocco.
+
 ### Diagnosi più leggibile su mobile
 - Il badge di gravità è un chip piccolo accanto al valore, la barra colorata a sinistra è dritta e "Certezza bassa"
   è grigio invece di rosso.

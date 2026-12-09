@@ -315,7 +315,9 @@ label.pick{border-radius:24px;padding:14px 24px}
 .finding.crit{border-left-color:var(--crit)}
 .finding.high{border-left-color:var(--high)}
 .finding.med{border-left-color:var(--med)}
-.finding>summary:hover{background:var(--card2)}
+.finding>summary{-webkit-tap-highlight-color:transparent;border-radius:15px}
+.finding[open]>summary{border-radius:15px 15px 0 0}
+@media(hover:hover){.finding>summary:hover{background:color-mix(in srgb,var(--hd) 4%,transparent)}}
 .finding .imp{font:600 18px var(--mono);letter-spacing:-.02em}
 .finding .gain{display:none}
 .finding .fa{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;text-overflow:clip}
