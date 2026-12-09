@@ -287,10 +287,18 @@ code{border-radius:6px}
 .bar,.bar i,.sev,.lv{border-radius:999px}
 label.pick{border-radius:24px;padding:14px 24px}
 .news{align-items:center}
+.hcard .chips{margin-bottom:22px}
 .news .nb{display:inline-flex;align-items:center;line-height:1;padding:7px 12px 6px}
 .news .nt,.news a{line-height:1.3}
 .news button{display:inline-grid;place-items:center;line-height:1;padding:0 0 2px}
 .btn,.ghost,.seg button,.side nav a,.side .status{line-height:1}
+@media(max-width:700px){
+.news{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"nb nt x" ". a .";align-items:center;gap:6px 12px;width:100%;max-width:100%;padding:12px;border-radius:18px;margin-bottom:40px}
+.news .nb{grid-area:nb;align-self:start}
+.news .nt{grid-area:nt;flex-basis:auto;white-space:normal}
+.news a{grid-area:a;justify-self:start;margin:0;order:0}
+.news button{grid-area:x;align-self:start;margin:0}
+}
 .pick .fmt{flex-wrap:wrap;justify-content:center;white-space:normal;text-align:center;row-gap:6px}
 [data-theme=light] .panel,[data-theme=light] .sumcard,[data-theme=light] .kpi,[data-theme=light] .finding,[data-theme=light] .hprev,[data-theme=light] section.hero,[data-theme=light] #drop{box-shadow:0 1px 2px rgba(17,24,39,.05)}
 .imp,.kpi .sv,.sv,td,th,.gain,.bar,.stat b,.ust b{font-variant-numeric:tabular-nums}

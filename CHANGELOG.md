@@ -2,6 +2,11 @@
 
 ## Non ancora rilasciato
 
+### Banner novità su mobile
+- Su schermi stretti il banner delle novità è un riquadro ordinato: badge e chiusura in alto, testo a capo
+  senza deformare gli elementi, link "Details" sotto il testo. Su desktop resta su una riga.
+- Più spazio sotto i chip della home.
+
 ### Versione visibile e report sempre aggiornati
 - In alto a destra la versione mostra anche il commit (per esempio `v1.0.0+ed4347a`), così si vede subito quale
   build è online.
