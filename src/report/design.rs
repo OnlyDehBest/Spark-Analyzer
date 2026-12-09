@@ -272,5 +272,13 @@ section.hero,#drop{padding:32px 20px}
 .finding .fa{grid-row:4}
 .finding .fb{padding:0 16px 18px}
 }
+/* liquid glass */
+:root,[data-theme=dark]{--lg-tint:rgba(255,255,255,.035);--lg-hi:rgba(255,255,255,.55);--lg-lo:rgba(255,255,255,.16);--lg-shadow:0 12px 36px rgba(0,0,0,.42),0 2px 6px rgba(0,0,0,.3)}
+[data-theme=light]{--lg-tint:rgba(255,255,255,.12);--lg-hi:rgba(255,255,255,.98);--lg-lo:rgba(255,255,255,.5);--lg-shadow:0 12px 36px rgba(40,50,80,.16),0 2px 6px rgba(40,50,80,.1)}
+.lg{position:relative;background:var(--lg-tint)!important;-webkit-backdrop-filter:blur(2px) saturate(1.7) brightness(1.06);backdrop-filter:blur(2px) saturate(1.7) brightness(1.06);border:0!important;box-shadow:var(--lg-shadow),inset 0 0 0 1px var(--lg-lo)!important}
+.lg::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;background:conic-gradient(from 215deg at 50% 50%,var(--lg-hi),transparent 14%,transparent 45%,var(--lg-hi) 52%,transparent 66%,transparent 92%,var(--lg-hi));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.lg:hover{background:rgba(255,255,255,.1)!important}
+.seg button.on,.seg.big button.on,.side nav a.on{background:var(--lg-lo)!important;box-shadow:inset 0 1px 0 var(--lg-hi)}
+@media(prefers-reduced-transparency:reduce){.lg{background:var(--g-bg)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 "#;

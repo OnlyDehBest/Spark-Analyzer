@@ -2,6 +2,11 @@
 
 ## Non ancora rilasciato
 
+### Effetto liquid glass
+- Barra in alto, selettore, banner, nota cookie, pulsanti secondari e analisi recenti hanno un vetro quasi
+  trasparente con rifrazione ai bordi e filo di luce. La rifrazione richiede Chrome o Edge; altrove resta il vetro
+  senza deformazione. Con la trasparenza ridotta nel sistema torna lo sfondo pieno.
+
 ### Analisi recenti
 - Da computer l'elenco delle analisi recenti ora compare in fondo alla pagina iniziale.
 - Passando il cursore su un'analisi non compare più la sottolineatura rossa sul titolo e sul dettaglio.
