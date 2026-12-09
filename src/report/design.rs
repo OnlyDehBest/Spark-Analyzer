@@ -285,6 +285,13 @@ section.hero,#drop{padding:32px 20px}
 .pill,.tag,.chip,.hcard .chips span,.finding .sev,.finding .area,.cert,.side .status,.ritem .go,.news .nb,.hprev .pvf span{border-radius:999px}
 code{border-radius:6px}
 .bar,.bar i,.sev,.lv{border-radius:999px}
+label.pick{border-radius:24px;padding:14px 24px}
+.news{align-items:center}
+.news .nb{display:inline-flex;align-items:center;line-height:1;padding:7px 12px 6px}
+.news .nt,.news a{line-height:1.3}
+.news button{display:inline-grid;place-items:center;line-height:1;padding:0 0 2px}
+.btn,.ghost,.seg button,.side nav a,.side .status{line-height:1}
+.pick .fmt{flex-wrap:wrap;justify-content:center;white-space:normal;text-align:center;row-gap:6px}
 [data-theme=light] .panel,[data-theme=light] .sumcard,[data-theme=light] .kpi,[data-theme=light] .finding,[data-theme=light] .hprev,[data-theme=light] section.hero,[data-theme=light] #drop{box-shadow:0 1px 2px rgba(17,24,39,.05)}
 .imp,.kpi .sv,.sv,td,th,.gain,.bar,.stat b,.ust b{font-variant-numeric:tabular-nums}
 .panel{padding:24px;margin:24px 0 0}

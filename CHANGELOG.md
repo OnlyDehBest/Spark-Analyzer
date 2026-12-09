@@ -2,6 +2,10 @@
 
 ## Non ancora rilasciato
 
+### Allineamento dei testi
+- Il pulsante di scelta del file non esce più dai bordi su mobile e il badge BETA va a capo.
+- Testo di badge, pulsante di chiusura e pulsanti centrato meglio nelle pillole, banner delle novità compreso.
+
 ### Grafica più sobria
 - Rimosso l'effetto liquid glass con rifrazione: la barra in alto ha solo un vetro leggero, con sfondo pieno se il
   sistema riduce la trasparenza.
