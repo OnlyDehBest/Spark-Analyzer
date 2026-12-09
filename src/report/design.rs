@@ -220,6 +220,7 @@ label.pick{flex-wrap:wrap;max-width:100%;white-space:normal;text-align:center}
 .ritem.bad::before{background:var(--crit)}
 .ritem div{flex:1;min-width:0}
 .ritem b,.ritem div span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ritem:hover,.ritem:hover *{text-decoration:none}
 .ritem:hover{background:var(--g-on);border-color:var(--muted);transform:none}
 .ritem .go{flex:none;padding:6px 15px;border-radius:999px;background:var(--accl);color:var(--acc);font:600 12.5px Inter,sans-serif}
 .recent a{border-radius:12px}

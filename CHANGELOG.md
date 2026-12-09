@@ -2,6 +2,10 @@
 
 ## Non ancora rilasciato
 
+### Analisi recenti
+- Da computer l'elenco delle analisi recenti ora compare in fondo alla pagina iniziale.
+- Passando il cursore su un'analisi non compare più la sottolineatura rossa sul titolo e sul dettaglio.
+
 ### Link di spark che il server non riesce a scaricare
 - Se il server non riesce a scaricare un link di spark (per esempio un 404 che il browser non riceve),
   il sito lo scarica dal browser e lo carica da sé; se anche il browser fallisce, mostra l'errore originale.
