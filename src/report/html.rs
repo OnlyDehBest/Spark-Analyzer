@@ -1219,8 +1219,8 @@ pub fn render(r: &Report) -> String {
         format!(
             r#"<label><input type="checkbox" id="showinfo"> {}</label>"#,
             esc(&tf!(
-                "mostra anche ciò che pesa poco e le note informative ({hidable})",
-                "also show low-impact findings and informational notes ({hidable})"
+                "mostra anche impatto basso e note ({hidable})",
+                "also show low impact and notes ({hidable})"
             ))
         )
     } else {

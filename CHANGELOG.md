@@ -2,6 +2,12 @@
 
 ## Non ancora rilasciato
 
+### Diagnosi più leggibile su mobile
+- Il badge di gravità è un chip piccolo accanto al valore, la barra colorata a sinistra è dritta e "Certezza bassa"
+  è grigio invece di rosso.
+- Il testo della soluzione ha un chevron e si legge per intero quando la card è aperta.
+- Filtri più compatti con interruttore al posto della checkbox, barra in alto più bassa e meno contenitori annidati.
+
 ### Banner novità su mobile
 - Su schermi stretti il banner delle novità è un riquadro ordinato: badge e chiusura in alto, testo a capo
   senza deformare gli elementi, link "Details" sotto il testo. Su desktop resta su una riga.
