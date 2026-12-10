@@ -366,5 +366,7 @@ html{scroll-padding-top:80px}
 .filters{flex-direction:column;align-items:flex-start;gap:12px;margin:0 6px 14px}
 #fexp{height:34px;padding:0 14px;font-size:13px}
 }
+.panel table tbody tr:hover td{background:color-mix(in srgb,var(--hd) 4%,transparent)}
+@media(hover:none),(max-width:700px){.panel table tbody tr:hover,.panel table tbody tr:hover td{background:none!important}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 "#;

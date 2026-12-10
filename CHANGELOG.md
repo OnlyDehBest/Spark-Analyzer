@@ -2,6 +2,10 @@
 
 ## Non ancora rilasciato
 
+### Niente blocchi grigi sulle card toccate
+- Su telefono, toccando una card delle tabelle (Tempo main thread, Plugin e le altre) non compaiono più blocchi grigi
+  dietro il testo. Su desktop resta un velo neutro solo con il mouse.
+
 ### Niente più sfondo blu sui problemi della diagnosi
 - Aprendo un problema lo sfondo della riga non diventa più blu: è un velo neutro, solo con il mouse, e segue gli angoli
   arrotondati. Su telefono non resta attaccato dopo il tocco.
