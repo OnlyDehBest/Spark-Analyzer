@@ -86,6 +86,7 @@ const MAX_CHUNK: usize = 64 * 1024 * 1024;
 /// Pieces held while waiting for an earlier one (a few in flight per upload).
 const MAX_EARLY: usize = 256 * 1024 * 1024;
 const MAX_UPLOADS_PER_VISITOR: usize = 4;
+const MAX_UPLOADS_TOTAL: usize = 16;
 const UPLOAD_IDLE: std::time::Duration = std::time::Duration::from_secs(15 * 60);
 
 pub struct ServeOptions {
@@ -228,9 +229,40 @@ fn header_value(req: &Request, name: &'static str) -> Option<String> {
         .map(|h| h.value.as_str().to_string())
 }
 
+fn is_https(forwarded_proto: Option<&str>, cf_visitor: Option<&str>) -> bool {
+    forwarded_proto.is_some_and(|v| {
+        v.split(',')
+            .next()
+            .is_some_and(|p| p.trim().eq_ignore_ascii_case("https"))
+    }) || cf_visitor.is_some_and(|v| {
+        v.chars()
+            .filter(|c| !c.is_whitespace())
+            .collect::<String>()
+            .contains("\"scheme\":\"https\"")
+    })
+}
+
+fn via_https(req: &Request) -> bool {
+    is_https(
+        header_value(req, "X-Forwarded-Proto").as_deref(),
+        header_value(req, "CF-Visitor").as_deref(),
+    )
+}
+
+fn send<R: std::io::Read + Send + 'static>(req: Request, https: bool, resp: Response<R>) {
+    let resp = if https {
+        resp.with_header(header("Strict-Transport-Security", "max-age=31536000"))
+    } else {
+        resp
+    };
+    let _ = req.respond(resp);
+}
+
 fn header(k: &str, v: &str) -> Header {
     Header::from_bytes(k.as_bytes(), v.as_bytes()).expect("header valido")
 }
+
+const PAGE_CSP: &str = "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://spark-usercontent.lucko.me; worker-src 'self' blob:; manifest-src 'self'; media-src 'none'; frame-src 'none'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'";
 
 type Resp = Response<std::io::Cursor<Vec<u8>>>;
 
@@ -251,10 +283,7 @@ fn text_resp(data: Vec<u8>, gz: bool) -> Resp {
             "Permissions-Policy",
             "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
         ))
-        .with_header(header(
-            "Content-Security-Policy",
-            "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'",
-        ));
+        .with_header(header("Content-Security-Policy", PAGE_CSP));
     if gz {
         r.with_header(header("Content-Encoding", "gzip"))
     } else {
@@ -488,6 +517,7 @@ fn handle(mut req: Request, st: &State) {
         .headers()
         .iter()
         .any(|h| h.field.equiv("Accept-Encoding") && h.value.as_str().contains("gzip"));
+    let https = via_https(&req);
     let allowed = request_allowed(
         method == Method::Post,
         header_value(&req, "Host").as_deref(),
@@ -496,13 +526,17 @@ fn handle(mut req: Request, st: &State) {
         st.loopback_only,
     );
     if !allowed {
-        let _ = req.respond(json_resp(
-            403,
-            serde_json::json!({ "error": i18n::t(
+        send(
+            req,
+            https,
+            json_resp(
+                403,
+                serde_json::json!({ "error": i18n::t(
                     "richiesta bloccata: arriva da un altro sito",
                     "request blocked: it comes from another site"
                 ) }),
-        ));
+            ),
+        );
         return;
     }
     let base = public_base(header_value(&req, "Host").as_deref());
@@ -514,19 +548,19 @@ fn handle(mut req: Request, st: &State) {
         } else {
             html_resp(not_found(), gz).with_status_code(404)
         };
-        let _ = req.respond(resp);
+        send(req, https, resp);
         return;
     }
     if method == Method::Get
         && let Some(resp) = static_resp(&path, gz, base.as_deref())
     {
-        let _ = req.respond(resp);
+        send(req, https, resp);
         return;
     }
     if method == Method::Get
         && let Some(asset) = wasm_asset_resp(&path, gz)
     {
-        let _ = req.respond(asset);
+        send(req, https, asset);
         return;
     }
     let known_visitor = visitor_id(&req);
@@ -657,12 +691,15 @@ fn handle(mut req: Request, st: &State) {
     let resp = if new_visitor {
         resp.with_header(header(
             "Set-Cookie",
-            &format!("{VISITOR_COOKIE}={owner}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax"),
+            &format!(
+                "{VISITOR_COOKIE}={owner}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax{}",
+                if https { "; Secure" } else { "" }
+            ),
         ))
     } else {
         resp
     };
-    let _ = req.respond(resp);
+    send(req, https, resp);
 }
 
 fn read_upload(req: &mut Request, name: &str) -> Result<Vec<u8>> {
@@ -1033,7 +1070,7 @@ impl std::error::Error for PieceIncomplete {}
 fn decode_summary(bytes: Vec<u8>) -> Result<Vec<u8>> {
     let received = bytes.len();
     let plain = if bytes.starts_with(&[0x1f, 0x8b]) {
-        let mut out = Vec::with_capacity(received.saturating_mul(4));
+        let mut out = Vec::with_capacity(received.saturating_mul(4).min(64 * 1024 * 1024));
         flate2::read::MultiGzDecoder::new(bytes.as_slice())
             .take(MAX_UPLOAD as u64 + 1)
             .read_to_end(&mut out)
@@ -1086,6 +1123,15 @@ fn upload_start(st: &State, owner: &str, name: String, kind: UploadKind) -> Resu
         u.up.try_lock()
             .map_or(true, |u| u.touched.elapsed() < UPLOAD_IDLE)
     });
+    if ups.len() >= MAX_UPLOADS_TOTAL {
+        anyhow::bail!(
+            "{}",
+            i18n::t(
+                "il servizio è molto carico: riprova tra qualche minuto",
+                "the service is busy: try again in a few minutes"
+            )
+        );
+    }
     if ups.values().filter(|u| u.owner == owner).count() >= MAX_UPLOADS_PER_VISITOR {
         anyhow::bail!(
             "{}",
@@ -1585,6 +1631,26 @@ mod tests {
         let mut up = summary_upload();
         super::accept_piece(&mut up, 0, 10, vec![1; 10]).unwrap();
         assert!(super::accept_piece(&mut up, 5, 15, vec![2; 10]).is_err());
+    }
+
+    #[test]
+    fn https_is_detected_behind_a_proxy() {
+        assert!(super::is_https(Some("https"), None));
+        assert!(super::is_https(Some("HTTPS, http"), None));
+        assert!(super::is_https(None, Some(r#"{"scheme":"https"}"#)));
+        assert!(super::is_https(None, Some(r#"{ "scheme": "https" }"#)));
+        assert!(!super::is_https(Some("http"), None));
+        assert!(!super::is_https(None, Some(r#"{"scheme":"http"}"#)));
+        assert!(!super::is_https(None, None));
+    }
+
+    #[test]
+    fn page_policy_blocks_foreign_origins() {
+        let p = super::PAGE_CSP;
+        assert!(p.starts_with("default-src 'self'"));
+        assert!(p.contains("object-src 'none'"));
+        assert!(p.contains("frame-ancestors 'self'"));
+        assert!(!p.contains(" *"));
     }
 
     #[test]

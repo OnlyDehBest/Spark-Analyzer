@@ -763,11 +763,37 @@ pub fn java_name(raw: &str) -> String {
 pub struct HprofStream {
     inner: Option<Inner>,
     pending: Vec<u8>,
+    fed: u64,
+}
+
+const MAX_DUMP_BYTES: u64 = 64 * 1024 * 1024 * 1024;
+
+struct Capped {
+    parser: HprofParser,
+    written: u64,
+    max: u64,
+}
+
+impl Write for Capped {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.written = self.written.saturating_add(buf.len() as u64);
+        if self.written > self.max {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "decompressed heap dump over the size limit",
+            ));
+        }
+        self.parser.write(buf)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.parser.flush()
+    }
 }
 
 enum Inner {
     Plain(Box<HprofParser>),
-    Gz(Box<flate2::write::MultiGzDecoder<HprofParser>>),
+    Gz(Box<flate2::write::MultiGzDecoder<Capped>>),
 }
 
 impl Default for HprofStream {
@@ -781,6 +807,7 @@ impl HprofStream {
         HprofStream {
             inner: None,
             pending: Vec::new(),
+            fed: 0,
         }
     }
 
@@ -792,14 +819,23 @@ impl HprofStream {
             }
             let gz = self.pending[0] == 0x1f && self.pending[1] == 0x8b;
             self.inner = Some(if gz {
-                Inner::Gz(Box::new(flate2::write::MultiGzDecoder::new(
-                    HprofParser::new(),
-                )))
+                Inner::Gz(Box::new(flate2::write::MultiGzDecoder::new(Capped {
+                    parser: HprofParser::new(),
+                    written: 0,
+                    max: MAX_DUMP_BYTES,
+                })))
             } else {
                 Inner::Plain(Box::default())
             });
             let first = std::mem::take(&mut self.pending);
             return self.feed(&first);
+        }
+        self.fed = self.fed.saturating_add(chunk.len() as u64);
+        if self.fed > MAX_DUMP_BYTES {
+            bail!(crate::i18n::t(
+                "heap dump oltre il limite di 64 GB",
+                "heap dump over the 64 GB limit"
+            ));
         }
         match self.inner.as_mut() {
             Some(Inner::Plain(p)) => p.feed(chunk),
@@ -820,6 +856,7 @@ impl HprofStream {
             Some(Inner::Gz(g)) => g
                 .finish()
                 .map_err(|e| anyhow!("{}: {e}", crate::i18n::t("gzip non valido", "invalid gzip")))?
+                .parser
                 .finish(),
             None => bail!("heap dump vuoto"),
         }

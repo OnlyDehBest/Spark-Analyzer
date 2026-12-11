@@ -9,6 +9,8 @@ use prost::Message;
 use crate::proto::{HealthData, HeapData, SamplerData};
 
 pub const DEFAULT_BYTEBIN: &str = "https://spark-usercontent.lucko.me/";
+pub const MAX_DOWNLOAD: u64 = 128 * 1024 * 1024;
+pub const MAX_DECOMPRESSED: u64 = 1024 * 1024 * 1024;
 
 pub enum Payload {
     Sampler(Box<SamplerData>),
@@ -175,6 +177,7 @@ fn download(bytebin: &str, key: &str) -> Result<(Vec<u8>, Hint)> {
     let url = format!("{}{}", normalize_base(bytebin), key);
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(std::time::Duration::from_secs(60)))
+        .timeout_connect(Some(std::time::Duration::from_secs(10)))
         .user_agent(concat!("sparkscope/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
@@ -202,11 +205,11 @@ fn download(bytebin: &str, key: &str) -> Result<(Vec<u8>, Hint)> {
     let bytes = resp
         .body_mut()
         .with_config()
-        .limit(u64::MAX)
+        .limit(MAX_DOWNLOAD)
         .read_to_vec()
         .context(crate::i18n::t(
-            "lettura della risposta fallita",
-            "failed to read the response",
+            "lettura della risposta fallita o oltre il limite di 128 MB",
+            "failed to read the response or it is over the 128 MB limit",
         ))?;
     Ok((bytes, hint))
 }
@@ -258,16 +261,31 @@ pub fn upload(bytes: &[u8], content_type: &str, bytebin: &str) -> Result<String>
     Ok(key)
 }
 
+pub fn gunzip_capped(bytes: &[u8], max: u64) -> Result<Vec<u8>> {
+    let mut out = Vec::with_capacity(bytes.len().saturating_mul(4).min(64 * 1024 * 1024));
+    flate2::read::MultiGzDecoder::new(bytes)
+        .take(max.saturating_add(1))
+        .read_to_end(&mut out)
+        .context(crate::i18n::t(
+            "decompressione gzip fallita",
+            "gzip decompression failed",
+        ))?;
+    if out.len() as u64 > max {
+        let mb = max / (1024 * 1024);
+        bail!(
+            "{}",
+            tf!(
+                "il contenuto decompresso supera il limite di {mb} MB",
+                "the decompressed content is over the {mb} MB limit"
+            )
+        );
+    }
+    Ok(out)
+}
+
 fn maybe_gunzip(bytes: &[u8]) -> Result<Vec<u8>> {
     if is_gzip(bytes) {
-        let mut out = Vec::with_capacity(bytes.len() * 4);
-        flate2::read::MultiGzDecoder::new(bytes)
-            .read_to_end(&mut out)
-            .context(crate::i18n::t(
-                "decompressione gzip fallita",
-                "gzip decompression failed",
-            ))?;
-        Ok(out)
+        gunzip_capped(bytes, MAX_DECOMPRESSED)
     } else {
         Ok(bytes.to_vec())
     }
@@ -353,7 +371,32 @@ fn describe_unknown(raw: &[u8], bytes: &[u8], errors: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::extract_key;
+    use super::{extract_key, gunzip_capped};
+    use std::io::Write;
+
+    fn gz(data: &[u8]) -> Vec<u8> {
+        let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        e.write_all(data).unwrap();
+        e.finish().unwrap()
+    }
+
+    #[test]
+    fn gunzip_stops_at_the_cap() {
+        let bomb = gz(&vec![0u8; 4 * 1024 * 1024]);
+        assert!(bomb.len() < 64 * 1024);
+        assert!(gunzip_capped(&bomb, 1024 * 1024).is_err());
+        assert_eq!(
+            gunzip_capped(&bomb, 4 * 1024 * 1024).unwrap().len(),
+            4 * 1024 * 1024
+        );
+    }
+
+    #[test]
+    fn gunzip_reads_concatenated_members_within_the_cap() {
+        let mut two = gz(b"abc");
+        two.extend(gz(b"def"));
+        assert_eq!(gunzip_capped(&two, 16).unwrap(), b"abcdef");
+    }
 
     #[test]
     fn keys() {

@@ -218,7 +218,16 @@ fn compress(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
 }
 
 fn decompress(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
-    let mut out = Vec::with_capacity(bytes.len() * 4);
-    flate2::read::GzDecoder::new(bytes).read_to_end(&mut out)?;
+    let max = crate::loader::MAX_DECOMPRESSED;
+    let mut out = Vec::with_capacity(bytes.len().saturating_mul(4).min(64 * 1024 * 1024));
+    flate2::read::GzDecoder::new(bytes)
+        .take(max + 1)
+        .read_to_end(&mut out)?;
+    if out.len() as u64 > max {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "decompressed report over the size limit",
+        ));
+    }
     Ok(out)
 }

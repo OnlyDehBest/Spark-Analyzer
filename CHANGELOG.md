@@ -2,6 +2,17 @@
 
 ## Non ancora rilasciato
 
+### Sicurezza: limiti su risorse e header
+- Decompressione gzip con tetto di 1 GB (anche per i report archiviati e i riepiloghi heap): un file molto compresso
+  non può più riempire la memoria. Gli heap dump `.hprof` hanno un tetto di 64 GB.
+- Download da bytebin spark limitato a 128 MB, con timeout di connessione di 10 secondi.
+- Al massimo 16 upload contemporanei in totale, oltre ai 4 per visitatore: ruotare il cookie non aggira più il limite.
+- Il cookie `sa_vid` ha l'attributo `Secure` e le risposte portano `Strict-Transport-Security` quando la richiesta
+  arriva in HTTPS (rilevato da `CF-Visitor` o `X-Forwarded-Proto`). In HTTP locale non cambia nulla.
+- La Content-Security-Policy ora include `default-src 'self'` e limita script, stili, immagini, font, connessioni e
+  worker alla pagina stessa (più il server dei link spark). Gli script inline restano consentiti: toglierli richiede
+  di riscrivere l'interfaccia con i nonce.
+
 ### Niente blocchi grigi sulle card toccate
 - Su telefono, toccando una card delle tabelle (Tempo main thread, Plugin e le altre) non compaiono più blocchi grigi
   dietro il testo. Su desktop resta un velo neutro solo con il mouse.
