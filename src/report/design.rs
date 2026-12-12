@@ -11,7 +11,7 @@ pub fn layered(parts: &[&str]) -> String {
 }
 
 pub const DESIGN_CSS: &str = r#"
-:root,[data-theme=dark]{color-scheme:dark;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--bg:#0a0a0a;--side:#0a0a0a;--card:#141414;--card2:#191919;--card3:#202020;--line:#2a2a2a;--line2:#1c1c1c;--fg:#b5b5b5;--hd:#ffffff;--muted:#888888;--acc:#f77669;--acc2:#ff9388;--accl:rgba(247,118,105,.13);--on-acc:#0a0a0a;--bar:#ffc93a;--bar-grad:linear-gradient(90deg,#ffd93d,#ff9f43);--code:#202020;--crit:#ff5252;--high:#ff9f43;--med:#ffc93a;--low:#888888;--info:#888888;--ok:#6bcf7f;--spike:rgba(255,82,82,.1);--shadow:none;--glass:rgba(10,10,10,.78);--fl-text:#111;--fade-a:#ffc93a;--fade-b:#f77669}
+:root,[data-theme=dark]{color-scheme:dark;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;--bg:#141414;--side:#141414;--card:#1a1a1a;--card2:#202020;--card3:#262626;--line:#303030;--line2:#222222;--fg:#b5b5b5;--hd:#ffffff;--muted:#888888;--acc:#f77669;--acc2:#ff9388;--accl:rgba(247,118,105,.13);--on-acc:#141414;--bar:#ffc93a;--bar-grad:linear-gradient(90deg,#ffd93d,#ff9f43);--code:#262626;--crit:#ff5252;--high:#ff9f43;--med:#ffc93a;--low:#888888;--info:#888888;--ok:#6bcf7f;--spike:rgba(255,82,82,.1);--shadow:none;--glass:rgba(20,20,20,.78);--fl-text:#111;--fade-a:#ffc93a;--fade-b:#f77669}
 [data-theme=light]{color-scheme:light;--bg:#ffffff;--side:#ffffff;--card:#f8f9fa;--card2:#f1f3f5;--card3:#e9ecef;--line:#dee2e6;--line2:#e9ecef;--fg:#4a4a4a;--hd:#1a1a1a;--muted:#666666;--acc:#d84539;--acc2:#b93228;--accl:rgba(216,69,57,.1);--on-acc:#ffffff;--bar:#ffbc00;--bar-grad:linear-gradient(90deg,#fdde5c,#fba252);--code:#f1f3f5;--crit:#d92d2d;--high:#c2570c;--med:#9a6b00;--low:#666666;--info:#666666;--ok:#2f8a3f;--spike:rgba(250,82,82,.08);--glass:rgba(255,255,255,.8);--fade-a:#ffbc00;--fade-b:#d84539}
 html{scroll-padding-top:92px}
 body{background:var(--bg);color:var(--fg);font:15px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
@@ -160,10 +160,10 @@ td:first-child{font-weight:600;color:var(--hd)}
 .chart{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0}
 .cknote{border-radius:20px;box-shadow:none;background:var(--card);border:1px solid var(--line)}
 footer.copy{margin-top:72px;padding-top:24px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;text-align:center}
-:root,[data-theme=dark]{--g-bg:rgba(20,20,20,.6);--g-bg2:rgba(255,255,255,.05);--g-on:rgba(255,255,255,.1);--g-line:rgba(255,255,255,.1);--g-hi:inset 0 1px 0 rgba(255,255,255,.07);--g-track:rgba(255,255,255,.1)}
+:root,[data-theme=dark]{--g-bg:rgba(26,26,26,.6);--g-bg2:rgba(255,255,255,.05);--g-on:rgba(255,255,255,.1);--g-line:rgba(255,255,255,.1);--g-hi:inset 0 1px 0 rgba(255,255,255,.07);--g-track:rgba(255,255,255,.1)}
 [data-theme=light]{--g-bg:rgba(248,249,250,.72);--g-bg2:rgba(0,0,0,.045);--g-on:rgba(255,255,255,.95);--g-line:rgba(0,0,0,.09);--g-hi:inset 0 1px 0 rgba(255,255,255,.9);--g-track:rgba(0,0,0,.09)}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root,[data-theme=dark]{--g-bg:rgba(20,20,20,.94)}[data-theme=light]{--g-bg:rgba(255,255,255,.96)}}
-@media(prefers-reduced-transparency:reduce){:root,[data-theme=dark]{--g-bg:#151515;--g-bg2:#1b1b1b;--g-on:#252525}[data-theme=light]{--g-bg:#ffffff;--g-bg2:#f1f1f5;--g-on:#ffffff}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root,[data-theme=dark]{--g-bg:rgba(26,26,26,.94)}[data-theme=light]{--g-bg:rgba(255,255,255,.96)}}
+@media(prefers-reduced-transparency:reduce){:root,[data-theme=dark]{--g-bg:#1a1a1a;--g-bg2:#202020;--g-on:#2a2a2a}[data-theme=light]{--g-bg:#ffffff;--g-bg2:#f1f1f5;--g-on:#ffffff}}
 .shell::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(900px 520px at 12% -6%,color-mix(in srgb,var(--fade-a) 11%,transparent),transparent 70%),radial-gradient(820px 520px at 96% 42%,color-mix(in srgb,var(--fade-b) 10%,transparent),transparent 70%)}
 .shell .side,body.noside .side{background:var(--g-bg);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);border-color:var(--g-line);box-shadow:var(--g-hi)}
 .side nav a:hover{background:var(--g-bg2)}
