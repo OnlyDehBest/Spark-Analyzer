@@ -24,7 +24,7 @@ pub fn build_with(
     };
     match loaded.payload {
         Payload::Sampler(s) => {
-            let mut p = Profile::from_proto(*s);
+            let mut p = Profile::from_sampler(*s);
             if let Some(t) = thread
                 && !p.select_thread(t)
             {

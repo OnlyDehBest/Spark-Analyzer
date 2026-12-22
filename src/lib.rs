@@ -14,6 +14,7 @@ pub mod config;
 pub mod diff;
 pub mod flame;
 pub mod fonts;
+pub mod frames;
 pub mod heap;
 pub mod heapdiff;
 pub mod hprof;
@@ -24,6 +25,7 @@ pub mod pipeline;
 pub mod proto;
 pub mod report;
 pub mod rules;
+pub mod sampler;
 #[cfg(feature = "cli")]
 pub mod server;
 #[cfg(feature = "cli")]

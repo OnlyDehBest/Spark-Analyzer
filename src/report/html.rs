@@ -1264,7 +1264,7 @@ pub fn render(r: &Report) -> String {
         let per_tick = a.main.ticks > 0 && a.unit == "ms";
         let _ = write!(
             b,
-            r#"<section id="tempo"><h2>{}</h2><p class="note">Thread «{}»: attivo {} su {} campionati ({}%). Le percentuali sono calcolate sul tempo attivo, esclusa l'attesa tra un tick e l'altro. Ogni riga attribuisce il tempo alla categoria più specifica in cui si trova lo stack.</p>"#,
+            r#"<section id="tempo"><h2>{}</h2><p class="note">{}</p>"#,
             if a.unit == "byte" {
                 crate::i18n::t(
                     "Allocazioni del main thread per fase",
@@ -1273,10 +1273,14 @@ pub fn render(r: &Report) -> String {
             } else {
                 "Dove va il tempo del main thread"
             },
-            esc(&a.main.thread),
-            fmt_time(a.main.busy, &a.unit),
-            fmt_time(a.main.total, &a.unit),
-            fmt_num(a.main.busy_pct)
+            tf!(
+                "Thread «{}»: attivo {} su {} campionati ({}%). Le percentuali sono calcolate sul tempo attivo, esclusa l'attesa tra un tick e l'altro. Ogni riga attribuisce il tempo alla categoria più specifica in cui si trova lo stack.",
+                "Thread “{}”: active {} of {} sampled ({}%). Percentages are computed on active time, excluding the wait between ticks. Each row attributes time to the most specific category in the stack.",
+                esc(&a.main.thread),
+                fmt_time(a.main.busy, &a.unit),
+                fmt_time(a.main.total, &a.unit),
+                fmt_num(a.main.busy_pct)
+            )
         );
         let _ = write!(
             b,
@@ -1676,7 +1680,7 @@ pub fn render(r: &Report) -> String {
         "<!doctype html><html lang=\"it\" data-theme=\"dark\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\"><meta name=\"theme-color\" content=\"#0b0b0c\">{}<title>{}</title><style>{}</style></head><body>{}<script>{}{}</script>{}</body></html>",
         FAVICON,
         esc(&title),
-        super::design::layered(&[CSS, super::polish::POLISH_CSS]),
+        *REPORT_CSS,
         b,
         ANIM_JS,
         JS,
@@ -1688,6 +1692,9 @@ pub fn render(r: &Report) -> String {
         page
     }
 }
+
+static REPORT_CSS: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| super::design::layered(&[CSS, super::polish::POLISH_CSS]));
 
 pub(crate) const CSS: &str = r#"
 :root,[data-theme=dark]{--bg:#0e0e0e;--side:#0e0e0e;--card:#141414;--card2:#1a1a1a;--card3:#232323;--line:#262626;--line2:#1e1e1e;--fg:#d4d4d4;--hd:#fafafa;--muted:#8a8a8a;--acc:#38bdf8;--acc2:#0ea5e9;--accl:rgba(56,189,248,.12);--crit:#ef4444;--high:#f97316;--med:#eab308;--low:#38bdf8;--info:#737373;--ok:#a3e635;--bar:#38bdf8;--spike:rgba(239,68,68,.12);--code:#1a1a1a;--shadow:none;--fl-text:#111;--glass:rgba(14,14,14,.82)}

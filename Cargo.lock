@@ -1312,7 +1312,6 @@ dependencies = [
  "prost",
  "prost-build",
  "protox",
- "regex",
  "rustc-hash",
  "serde",
  "serde_json",

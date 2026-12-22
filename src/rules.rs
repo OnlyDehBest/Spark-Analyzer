@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::analysis::{Analysis, CatStat};
+use crate::analysis::{Analysis, CatStat, Stat};
 use crate::config::{Cfg, Found, ServerConfig};
 use crate::model::{Mode, Profile};
 use crate::patterns::Cat;
@@ -39,6 +39,9 @@ pub struct Finding {
 }
 
 pub const CONSUMER_MIN_IMPACT: f64 = 5.0;
+pub const UNLOADED_MS_PER_TICK: f64 = 25.0;
+const STALL_TICK_MS: f64 = 100.0;
+const CULPRIT_MIN_SHARE: f64 = 0.15;
 
 impl Finding {
     pub fn is_spike_area(&self) -> bool {
@@ -168,7 +171,7 @@ impl<'a> Ctx<'a> {
         let window_lag = a
             .windows
             .iter()
-            .any(|w| w.tps > 0.0 && w.tps < 19.0 || w.mspt_max > 50.0);
+            .any(|w| w.tps > 0.0 && w.tps < 19.0 || w.mspt_median > 45.0);
         let lagging = tps.map(|t| t < 19.5).unwrap_or(false)
             || mspt.map(|m| m > 45.0).unwrap_or(false)
             || window_lag
@@ -183,6 +186,28 @@ impl<'a> Ctx<'a> {
             tps,
             mspt,
         }
+    }
+
+    fn unloaded(&self) -> bool {
+        !self.lagging
+            && self
+                .a
+                .main
+                .busy_per_tick
+                .is_some_and(|b| b < UNLOADED_MS_PER_TICK)
+    }
+
+    fn load_severity(&self, pct: f64) -> Severity {
+        if self.unloaded() {
+            Severity::Basso
+        } else {
+            self.sev(pct)
+        }
+    }
+
+    fn significant_owners<'c>(&self, c: &'c CatStat) -> impl Iterator<Item = &'c Stat> {
+        let floor = (c.pct * CULPRIT_MIN_SHARE).max(0.5);
+        c.top_owners.iter().filter(move |o| o.pct >= floor)
     }
 
     fn cat(&self, c: Cat) -> Option<&'a CatStat> {
@@ -235,7 +260,7 @@ impl<'a> Ctx<'a> {
     }
 
     fn culprits(&self, c: &CatStat) -> Vec<String> {
-        if c.top_owners.iter().all(|o| o.pct < 0.5)
+        if self.significant_owners(c).next().is_none()
             && let Some(u) = self.unknown_code(c)
         {
             return vec![tf!(
@@ -243,9 +268,7 @@ impl<'a> Ctx<'a> {
                 "code not mapped to a plugin: {u}"
             )];
         }
-        c.top_owners
-            .iter()
-            .filter(|o| o.pct >= 0.5)
+        self.significant_owners(c)
             .map(|o| {
                 let sites: Vec<String> = c
                     .culprit_sites
@@ -273,7 +296,7 @@ impl<'a> Ctx<'a> {
     /// Plugin responsabili di una categoria con il loro metodo, es. «EconomyShop 2.4.1 (ShopRepository.saveBalances)».
     fn who(&self, c: &CatStat) -> Option<String> {
         let mut names: Vec<String> = Vec::new();
-        for o in c.top_owners.iter().filter(|o| o.pct >= 0.5).take(3) {
+        for o in self.significant_owners(c).take(3) {
             let sites: Vec<String> = c
                 .culprit_sites
                 .iter()
@@ -336,6 +359,13 @@ impl<'a> Ctx<'a> {
                 "il codice del pacchetto {pkg} (spark non lo associa a nessun plugin: è il .jar in plugins/ che contiene questo pacchetto)",
                 "the code in package {pkg} (spark does not map it to any plugin: it is the .jar in plugins/ that contains this package)"
             ),
+            (None, None) if !c.top_owners.is_empty() => {
+                return crate::i18n::t(
+                    "Nessun plugin pesa in modo rilevante in questa categoria: il lavoro parte soprattutto dal server stesso, quindi la correzione passa dalla configurazione o dal mondo",
+                    "No plugin carries a significant share of this category: the work mostly comes from the server itself, so the fix is in the configuration or the world",
+                )
+                .to_string();
+            }
             (None, None) => {
                 return crate::i18n::t(
                     "Nessun plugin compare nello stack di questa categoria: il lavoro parte dal server stesso, quindi la correzione passa dalla configurazione o dal mondo, non da un plugin",
@@ -926,6 +956,18 @@ fn overview(c: &Ctx, out: &mut Vec<Finding>) {
             crate::i18n::t(
                 "Le sezioni seguenti indicano dove il main thread spende il tempo. Ogni tick deve stare sotto 50 ms: tutto ciò che supera il budget abbassa i TPS.",
                 "The sections below show where the main thread spends its time. Each tick must stay under 50 ms: anything over budget lowers the TPS.",
+            ),
+        )
+    } else if c.a.windows.iter().any(|w| w.mspt_max >= STALL_TICK_MS) {
+        (
+            Severity::Info,
+            crate::i18n::t(
+                "Blocchi isolati: la media è buona ma alcuni tick sono lunghi",
+                "Isolated stalls: the average is fine but some ticks are very long",
+            ),
+            crate::i18n::t(
+                "Il main thread in media rientra nel budget di 50 ms, ma almeno un tick ha superato i 100 ms: le percentuali medie qui sotto non spiegano quel blocco. Registra con /spark profiler start --only-ticks-over 100 per vedere cosa succede in quei tick.",
+                "On average the main thread stays within the 50 ms budget, but at least one tick took over 100 ms: the average percentages below do not explain that stall. Record with /spark profiler start --only-ticks-over 100 to see what happens in those ticks.",
             ),
         )
     } else {
@@ -2180,7 +2222,7 @@ fn category_rules(c: &Ctx, out: &mut Vec<Finding>) {
                     Severity::Alto
                 }
             } else {
-                c.sev(cs.pct)
+                c.load_severity(cs.pct)
             };
         out.push(Finding {
             severity,
@@ -2283,7 +2325,7 @@ fn plugin_rules(c: &Ctx, out: &mut Vec<Finding>) {
                 Severity::Alto
             }
         } else {
-            c.sev(s.incl_pct)
+            c.load_severity(s.incl_pct)
         };
         out.push(Finding {
             severity,
@@ -2312,7 +2354,11 @@ fn plugin_rules(c: &Ctx, out: &mut Vec<Finding>) {
             .collect();
     if !heavy_events.is_empty() {
         out.push(Finding {
-            severity: Severity::Medio,
+            severity: if c.unloaded() {
+                Severity::Basso
+            } else {
+                Severity::Medio
+            },
             area: crate::i18n::t("Plugin/Mod", "Plugin/Mod").into(),
             title: crate::i18n::t("Eventi Bukkit più costosi", "Most expensive Bukkit events").into(),
             impact_pct: c.a.events.first().map(|e| e.pct).unwrap_or(0.0),
@@ -2447,7 +2493,11 @@ fn spike_rules(c: &Ctx, out: &mut Vec<Finding>) {
     out.push(Finding {
         severity: if n * 3 >= total { Severity::Alto } else { Severity::Medio },
         area: crate::i18n::t("Picchi di lag", "Lag spikes").into(),
-        title: tf!("{n} finestre su {total} con lag spike", "{n} of {total} windows with lag spikes"),
+        title: if n == 1 {
+            tf!("1 finestra su {total} con lag spike", "1 of {total} windows with lag spikes")
+        } else {
+            tf!("{n} finestre su {total} con lag spike", "{n} of {total} windows with lag spikes")
+        },
         impact_pct: 0.0,
         evidence: ev,
         explanation: crate::i18n::t("Ogni finestra è circa un minuto di profilo. Il confronto con le finestre normali mostra cosa è cresciuto durante il picco.", "Each window is about one minute of profile. Comparing it with normal windows shows what grew during the spike.").into(),

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap as HashMap;
 
 use serde::Serialize;
 
@@ -94,8 +94,8 @@ impl Habit {
 }
 
 fn habit_of(n: &Node) -> Option<Habit> {
-    let c = n.class.as_str();
-    let m = n.method.as_str();
+    let c = &*n.class;
+    let m = &*n.method;
     if c == "java.lang.StringBuilder"
         || c == "java.lang.AbstractStringBuilder"
         || c == "java.lang.StringConcatHelper"
@@ -279,27 +279,50 @@ pub fn fmt_rate(bps: f64) -> String {
     }
 }
 
-type SiteMap = HashMap<(String, Option<String>), (f64, HashMap<String, f64>)>;
+type SiteMap<'a> = HashMap<(u32, Option<&'a str>), Site<'a>>;
+
+struct Site<'a> {
+    node: &'a Node,
+    bytes: f64,
+    vias: HashMap<u32, (f64, &'a Node)>,
+}
+
+#[derive(Clone, Copy)]
+struct FrameTraits<'a> {
+    source: Option<&'a str>,
+}
+
+#[derive(Clone, Copy)]
+struct MethodTraits {
+    library: bool,
+    habit: Option<Habit>,
+    cat: Option<Cat>,
+}
 
 struct Acc<'a> {
     p: &'a Profile,
-    owner_bytes: HashMap<String, f64>,
+    frames: HashMap<u32, FrameTraits<'a>>,
+    methods: HashMap<(u32, bool), MethodTraits>,
+    owner_bytes: HashMap<&'a str, f64>,
     cat_bytes: HashMap<Cat, f64>,
-    cat_owner: HashMap<(Cat, String), f64>,
-    site_bytes: SiteMap,
-    habit_bytes: HashMap<Habit, (f64, HashMap<String, f64>)>,
+    cat_owner: HashMap<(Cat, &'a str), f64>,
+    site_bytes: SiteMap<'a>,
+    habit_bytes: HashMap<Habit, (f64, HashMap<&'a str, f64>)>,
 }
 
-fn walk(acc: &mut Acc, t: &Thread) {
-    struct St {
+fn walk<'a>(acc: &mut Acc<'a>, t: &'a Thread) {
+    #[derive(Clone, Copy)]
+    struct St<'a> {
         id: u32,
-        owner: Option<String>,
+        owner: Option<&'a str>,
         site: Option<u32>,
         via: Option<u32>,
         habit: Option<Habit>,
         cat: Option<Cat>,
     }
-    let mut stack: Vec<St> = t
+    let p = acc.p;
+    let server = crate::i18n::t("server/JVM", "server/JVM");
+    let mut stack: Vec<St<'a>> = t
         .roots
         .iter()
         .map(|r| St {
@@ -313,61 +336,59 @@ fn walk(acc: &mut Acc, t: &Thread) {
         .collect();
     while let Some(st) = stack.pop() {
         let n = t.node(st.id);
-        let src = acc
-            .p
-            .sources
-            .resolve(n)
-            .filter(|s| !acc.p.sources.is_builtin(s))
-            .map(|s| s.to_string());
-        let owner = src.or(st.owner);
-        let lib = is_library(&n.class);
+        let frame = *acc.frames.entry(n.frame).or_insert_with(|| FrameTraits {
+            source: p.sources.resolve(n).filter(|s| !p.sources.is_builtin(s)),
+        });
+        let method = *acc
+            .methods
+            .entry((n.method_key, n.parent.is_some()))
+            .or_insert_with(|| MethodTraits {
+                library: is_library(&n.class),
+                habit: habit_of(n),
+                cat: patterns::categorize(n),
+            });
+        let owner = frame.source.or(st.owner);
+        let lib = method.library;
         let site = if lib { st.site } else { Some(st.id) };
         let via = if lib { st.via.or(Some(st.id)) } else { None };
-        let habit = habit_of(n).or(st.habit);
-        let cat = patterns::categorize(n).or(st.cat);
+        let habit = method.habit.or(st.habit);
+        let cat = method.cat.or(st.cat);
         let self_b = t.self_time(st.id);
         if self_b > 0.0 {
-            if let Some(o) = &owner {
-                *acc.owner_bytes.entry(o.clone()).or_insert(0.0) += self_b;
-            }
-            *acc.cat_bytes
-                .entry(cat.unwrap_or(Cat::Other))
-                .or_insert(0.0) += self_b;
-            if let Some(o) = &owner {
-                *acc.cat_owner
-                    .entry((cat.unwrap_or(Cat::Other), o.clone()))
-                    .or_insert(0.0) += self_b;
+            let group = cat.unwrap_or(Cat::Other);
+            *acc.cat_bytes.entry(group).or_insert(0.0) += self_b;
+            if let Some(o) = owner {
+                *acc.owner_bytes.entry(o).or_insert(0.0) += self_b;
+                *acc.cat_owner.entry((group, o)).or_insert(0.0) += self_b;
             }
             let (site_id, via) = match (site, via) {
-                (Some(s), Some(v)) => (s, Some(t.node(v).short_label())),
-                (Some(s), None) => (s, None),
+                (Some(s), v) => (s, v),
                 (None, _) => (st.id, None),
             };
-            let key = (t.node(site_id).label(), owner.clone());
+            let node = t.node(site_id);
             let e = acc
                 .site_bytes
-                .entry(key)
-                .or_insert_with(|| (0.0, HashMap::new()));
-            e.0 += self_b;
+                .entry((node.method_key, owner))
+                .or_insert_with(|| Site {
+                    node,
+                    bytes: 0.0,
+                    vias: HashMap::default(),
+                });
+            e.bytes += self_b;
             if let Some(v) = via {
-                *e.1.entry(v).or_insert(0.0) += self_b;
+                let v = t.node(v);
+                e.vias.entry(v.method_key).or_insert((0.0, v)).0 += self_b;
             }
             if let Some(h) = habit {
-                let e = acc
-                    .habit_bytes
-                    .entry(h)
-                    .or_insert_with(|| (0.0, HashMap::new()));
+                let e = acc.habit_bytes.entry(h).or_default();
                 e.0 += self_b;
-                let who = owner
-                    .clone()
-                    .unwrap_or_else(|| crate::i18n::t("server/JVM", "server/JVM").to_string());
-                *e.1.entry(who).or_insert(0.0) += self_b;
+                *e.1.entry(owner.unwrap_or(server)).or_insert(0.0) += self_b;
             }
         }
         for c in &n.children {
             stack.push(St {
                 id: *c,
-                owner: owner.clone(),
+                owner,
                 site,
                 via,
                 habit,
@@ -377,12 +398,16 @@ fn walk(acc: &mut Acc, t: &Thread) {
     }
 }
 
-fn sorted(map: HashMap<String, f64>, total: f64, limit: usize) -> Vec<Stat> {
+fn sorted<K: AsRef<str>>(
+    map: impl IntoIterator<Item = (K, f64)>,
+    total: f64,
+    limit: usize,
+) -> Vec<Stat> {
     let mut v: Vec<Stat> = map
         .into_iter()
         .filter(|(_, b)| *b > 0.0)
         .map(|(name, time)| Stat {
-            name,
+            name: name.as_ref().to_string(),
             time,
             pct: if total > 0.0 {
                 time / total * 100.0
@@ -399,18 +424,20 @@ fn sorted(map: HashMap<String, f64>, total: f64, limit: usize) -> Vec<Stat> {
 pub fn analyze(p: &Profile) -> AllocReport {
     let mut acc = Acc {
         p,
-        owner_bytes: HashMap::new(),
-        cat_bytes: HashMap::new(),
-        cat_owner: HashMap::new(),
-        site_bytes: HashMap::new(),
-        habit_bytes: HashMap::new(),
+        frames: HashMap::default(),
+        methods: HashMap::default(),
+        owner_bytes: HashMap::default(),
+        cat_bytes: HashMap::default(),
+        cat_owner: HashMap::default(),
+        site_bytes: HashMap::default(),
+        habit_bytes: HashMap::default(),
     };
-    let mut thread_bytes: HashMap<String, f64> = HashMap::new();
+    let mut thread_bytes: HashMap<&str, f64> = HashMap::default();
     for t in &p.threads {
         if t.total <= 0.0 {
             continue;
         }
-        *thread_bytes.entry(t.name.clone()).or_insert(0.0) += t.total;
+        *thread_bytes.entry(t.name.as_str()).or_insert(0.0) += t.total;
         walk(&mut acc, t);
     }
     let total: f64 = thread_bytes.values().sum();
@@ -435,7 +462,7 @@ pub fn analyze(p: &Profile) -> AllocReport {
             s
         })
         .collect();
-    let mut by_cat: HashMap<Cat, HashMap<String, f64>> = HashMap::new();
+    let mut by_cat: HashMap<Cat, HashMap<&str, f64>> = HashMap::default();
     for ((c, o), b) in std::mem::take(&mut acc.cat_owner) {
         *by_cat.entry(c).or_default().entry(o).or_insert(0.0) += b;
     }
@@ -461,28 +488,37 @@ pub fn analyze(p: &Profile) -> AllocReport {
             pct: pct(b),
         })
         .collect();
-    categories.sort_by(|a, b| b.time.total_cmp(&a.time));
+    categories.sort_by(|a, b| b.time.total_cmp(&a.time).then_with(|| a.name.cmp(&b.name)));
     categories.truncate(20);
 
     let mut sites: Vec<AllocSite> = acc
         .site_bytes
         .into_iter()
-        .map(|((method, source), (bytes, vias))| {
+        .map(|((_, source), site)| {
+            let mut vias: HashMap<String, f64> = HashMap::default();
+            for (bytes, node) in site.vias.into_values() {
+                *vias.entry(node.short_label()).or_insert(0.0) += bytes;
+            }
             let via = vias
                 .into_iter()
-                .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
-                .filter(|(_, b)| *b >= bytes * 0.2)
+                .max_by(|a, b| a.1.total_cmp(&b.1).then_with(|| b.0.cmp(&a.0)))
+                .filter(|(_, b)| *b >= site.bytes * 0.2)
                 .map(|(v, _)| v);
             AllocSite {
-                method,
-                source: source.map(|s| p.sources.display_name(&s)),
+                method: site.node.label(),
+                source: source.map(|s| p.sources.display_name(s)),
                 via,
-                bytes,
-                pct: pct(bytes),
+                bytes: site.bytes,
+                pct: pct(site.bytes),
             }
         })
         .collect();
-    sites.sort_by(|a, b| b.bytes.total_cmp(&a.bytes).then(a.method.cmp(&b.method)));
+    sites.sort_by(|a, b| {
+        b.bytes
+            .total_cmp(&a.bytes)
+            .then_with(|| a.method.cmp(&b.method))
+            .then_with(|| a.source.cmp(&b.source))
+    });
     sites.truncate(60);
 
     let mut habits: Vec<HabitStat> = acc
@@ -502,7 +538,11 @@ pub fn analyze(p: &Profile) -> AllocReport {
                 .collect(),
         })
         .collect();
-    habits.sort_by(|a, b| b.bytes.total_cmp(&a.bytes));
+    habits.sort_by(|a, b| {
+        b.bytes
+            .total_cmp(&a.bytes)
+            .then_with(|| a.label.cmp(&b.label))
+    });
 
     AllocReport {
         total,

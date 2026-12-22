@@ -3,7 +3,7 @@ use std::cmp::Ordering;
 
 use serde::Serialize;
 
-use crate::model::{Mode, Profile, Thread};
+use crate::model::{Mode, Node, Profile, Thread};
 use crate::patterns::{self, Cat};
 
 #[derive(Clone, Debug, Serialize)]
@@ -222,38 +222,59 @@ struct State {
     entered: bool,
 }
 
+fn cached<T: Copy>(slots: &mut Vec<Option<T>>, key: u32, make: impl FnOnce() -> T) -> T {
+    let key = key as usize;
+    if key >= slots.len() {
+        slots.resize(key + 1, None);
+    }
+    *slots[key].get_or_insert_with(make)
+}
+
+#[derive(Clone, Copy)]
+struct IdleTraits {
+    jdk: bool,
+    marker: bool,
+    helper: bool,
+    server_loop: bool,
+    blocking: bool,
+    generic_idle: bool,
+}
+
+impl IdleTraits {
+    fn of(n: &Node) -> IdleTraits {
+        IdleTraits {
+            jdk: n.class.starts_with("java.")
+                || n.class.starts_with("jdk.")
+                || n.class.starts_with("sun.")
+                || n.class.is_empty(),
+            marker: patterns::is_server_idle_marker(n),
+            helper: patterns::is_wait_helper(n),
+            server_loop: patterns::is_server_loop(n),
+            blocking: patterns::is_blocking_frame(&n.class, &n.method),
+            generic_idle: patterns::is_generic_idle(n),
+        }
+    }
+}
+
 pub fn idle_mask(t: &Thread) -> Vec<bool> {
     let server = t.is_server_thread();
     let mut mask = vec![false; t.nodes.len()];
     let mut stack: Vec<(u32, bool, bool, bool)> =
         t.roots.iter().map(|r| (*r, false, true, false)).collect();
+    let mut traits: Vec<Option<IdleTraits>> = Vec::new();
     while let Some((id, parent_idle, loop_parent, tick_wait)) = stack.pop() {
         let n = t.node(id);
-        let jdk = n.class.starts_with("java.")
-            || n.class.starts_with("jdk.")
-            || n.class.starts_with("sun.")
-            || n.class.is_empty();
         let (idle, lp, tw) = if parent_idle {
             (true, loop_parent, tick_wait)
-        } else if server {
-            let marker = patterns::is_server_idle_marker(n);
-            let helper = patterns::is_wait_helper(n);
-            let tw = if marker {
-                true
-            } else if jdk || helper {
-                tick_wait
-            } else {
-                false
-            };
-            let lp = if jdk {
-                loop_parent
-            } else {
-                patterns::is_server_loop(n)
-            };
-            let idle = patterns::is_blocking_frame(&n.class, &n.method) && (tw || lp);
-            (idle, lp, tw)
         } else {
-            (patterns::is_generic_idle(n), false, false)
+            let tr = cached(&mut traits, n.method_key, || IdleTraits::of(n));
+            if server {
+                let tw = tr.marker || (tick_wait && (tr.jdk || tr.helper));
+                let lp = if tr.jdk { loop_parent } else { tr.server_loop };
+                (tr.blocking && (tw || lp), lp, tw)
+            } else {
+                (tr.generic_idle, false, false)
+            }
         };
         mask[id as usize] = idle;
         for c in &n.children {
@@ -312,50 +333,45 @@ pub fn analyze(p: &Profile) -> Analysis {
     let mut be_stack: Vec<Option<u32>> = Vec::new();
     let mut flame = crate::flame::FlameTree::new("main thread");
     let mut flame_stack: Vec<u32> = Vec::new();
-    let mut flame_names: HashMap<(&str, &str, Option<u32>), u32> = HashMap::default();
+    let mut flame_names: HashMap<(u32, Option<u32>), u32> = HashMap::default();
+    let mut caller_ids: Vec<Option<u32>> = Vec::new();
+    let mut entry_contexts: HashMap<(Option<Cat>, u32, u32), u32> = HashMap::default();
+    let mut open_entries: Vec<(u32, (u32, u32))> = Vec::new();
+    let mut open_events: Vec<(u32, (u32, u32))> = Vec::new();
+    let mut event_ids: HashMap<u32, u32> = HashMap::default();
     let fold_min = thread.total * 0.00002;
 
-    let mut method_ids: HashMap<(&str, &str), u32> =
-        HashMap::with_capacity_and_hasher(thread.nodes.len() / 4, Default::default());
+    let mut method_ids: Vec<Option<u32>> = Vec::new();
     let node_method_id: Vec<u32> = thread
         .nodes
         .iter()
-        .map(|n| {
-            *method_ids
-                .entry((n.class.as_str(), n.method.as_str()))
-                .or_insert_with(|| methods.id(&n.label()))
-        })
+        .map(|n| cached(&mut method_ids, n.method_key, || methods.id(&n.label())))
         .collect();
-    let mut source_cache: HashMap<(&str, &str, &str, i32), Option<u32>> =
-        HashMap::with_capacity_and_hasher(thread.nodes.len() / 4, Default::default());
+    let mut source_cache: Vec<Option<Option<u32>>> = Vec::new();
     let node_source: Vec<Option<u32>> = thread
         .nodes
         .iter()
         .map(|n| {
-            *source_cache
-                .entry((n.class.as_str(), n.method.as_str(), n.desc.as_str(), n.line))
-                .or_insert_with(|| {
-                    p.sources
-                        .resolve(n)
-                        .filter(|s| !p.sources.is_builtin(s))
-                        .map(|s| strings.id(s))
-                })
+            cached(&mut source_cache, n.frame, || {
+                p.sources
+                    .resolve(n)
+                    .filter(|s| !p.sources.is_builtin(s))
+                    .map(|s| strings.id(s))
+            })
         })
         .collect();
-    let mut frame_cache: HashMap<(&str, &str, bool), FrameInfo> =
-        HashMap::with_capacity_and_hasher(thread.nodes.len() / 4, Default::default());
+    let mut frame_cache: Vec<Option<FrameInfo>> = Vec::new();
     let node_frame: Vec<FrameInfo> = thread
         .nodes
         .iter()
         .map(|n| {
-            *frame_cache
-                .entry((n.class.as_str(), n.method.as_str(), n.parent.is_some()))
-                .or_insert_with(|| FrameInfo {
-                    cat: patterns::categorize(n),
-                    entity: patterns::entity_type(n).map(|s| strings.id(&s)),
-                    block_entity: patterns::block_entity_type(n).map(|s| strings.id(&s)),
-                    bucket: patterns::package_bucket(&n.class),
-                })
+            let key = n.method_key * 2 + u32::from(n.parent.is_some());
+            cached(&mut frame_cache, key, || FrameInfo {
+                cat: patterns::categorize(n),
+                entity: patterns::entity_type(n).map(|s| strings.id(&s)),
+                block_entity: patterns::block_entity_type(n).map(|s| strings.id(&s)),
+                bucket: patterns::package_bucket(&n.class),
+            })
         })
         .collect();
     let mut self_win = vec![0.0f64; w];
@@ -389,6 +405,11 @@ pub fn analyze(p: &Profile) -> Analysis {
                 && let Some(d) = owner_depth.get_mut(&src)
             {
                 *d -= 1;
+            }
+            for open in [&mut open_entries, &mut open_events] {
+                if open.last().is_some_and(|(node, _)| *node == st.node) {
+                    open.pop();
+                }
             }
             entity_stack.pop();
             be_stack.pop();
@@ -453,7 +474,10 @@ pub fn analyze(p: &Profile) -> Analysis {
             && st.cat != Some(Cat::PluginEvents)
             && let Some(par) = node.parent
         {
-            event_caller = Some(strings.id(&thread.node(par).short_label()));
+            let caller = thread.node(par);
+            event_caller = Some(cached(&mut caller_ids, caller.method_key, || {
+                strings.id(&caller.short_label())
+            }));
         }
 
         let ent = info
@@ -464,18 +488,15 @@ pub fn analyze(p: &Profile) -> Analysis {
             .or_else(|| be_stack.last().copied().flatten());
         entity_stack.push(ent);
         be_stack.push(be);
-        let flame_name = match flame_names.get(&(node.class.as_str(), node.method.as_str(), src)) {
-            Some(n) => *n,
-            None => {
+        let flame_name = *flame_names
+            .entry((node.method_key, src))
+            .or_insert_with(|| {
                 let label = match src {
                     Some(s) => format!("{} [{}]", node.short_label(), strings.names[s as usize]),
                     None => node.short_label(),
                 };
-                let n = flame.intern(&label);
-                flame_names.insert((node.class.as_str(), node.method.as_str(), src), n);
-                n
-            }
-        };
+                flame.intern(&label)
+            });
         let flame_node = flame.child(flame_stack.last().copied().unwrap_or(0), flame_name);
         flame_stack.push(flame_node);
 
@@ -488,35 +509,65 @@ pub fn analyze(p: &Profile) -> Analysis {
                 *owner_incl.entry(s).or_insert(0.0) += active;
             }
             if !idle && st.owner != Some(s) {
-                let ctx_label = match ctx {
-                    Some(Cat::PluginEvents) => {
-                        let ev = event_name(&node.desc)
-                            .unwrap_or_else(|| crate::i18n::t("evento", "event").to_string());
-                        let caller = event_caller
-                            .map(|c| strings.names[c as usize].clone())
-                            .unwrap_or_default();
-                        let ev_id = strings.id(&ev);
-                        *events.entry((s, ev_id)).or_insert(0.0) += node.total;
-                        if caller.is_empty() {
-                            tf!("Evento {ev}", "Event {ev}")
-                        } else {
-                            tf!("Evento {ev} (da {caller})", "Event {ev} (from {caller})")
-                        }
+                let kind = match ctx {
+                    Some(Cat::PluginEvents | Cat::PluginTasks | Cat::Commands | Cat::Network) => {
+                        ctx
                     }
-                    Some(Cat::PluginTasks) => {
-                        crate::i18n::t("Task schedulato", "Scheduled task").to_string()
-                    }
-                    Some(Cat::Commands) => crate::i18n::t("Comando", "Command").to_string(),
-                    Some(Cat::Network) => {
-                        crate::i18n::t("Gestione pacchetti", "Packet handling").to_string()
-                    }
-                    _ => match st.owner {
-                        Some(o) => tf!("Chiamato da {}", "Called by {}", strings.names[o as usize]),
-                        None => crate::i18n::t("Altro", "Other").to_string(),
-                    },
+                    _ => None,
                 };
-                let ctx_id = strings.id(&ctx_label);
-                *entries.entry((s, mid, ctx_id)).or_insert(0.0) += node.total;
+                let (detail, caller) = match kind {
+                    Some(Cat::PluginEvents) => {
+                        let ev_id = *event_ids.entry(node.frame).or_insert_with(|| {
+                            let ev = event_name(&node.desc)
+                                .unwrap_or_else(|| crate::i18n::t("evento", "event").to_string());
+                            strings.id(&ev)
+                        });
+                        if !open_events.iter().any(|(_, key)| *key == (s, ev_id)) {
+                            open_events.push((id, (s, ev_id)));
+                            *events.entry((s, ev_id)).or_insert(0.0) += node.total;
+                        }
+                        (ev_id, event_caller.unwrap_or(u32::MAX))
+                    }
+                    None => (st.owner.unwrap_or(u32::MAX), u32::MAX),
+                    Some(_) => (u32::MAX, u32::MAX),
+                };
+                let ctx_id = *entry_contexts
+                    .entry((kind, detail, caller))
+                    .or_insert_with(|| {
+                        let label = match kind {
+                            Some(Cat::PluginEvents) => {
+                                let ev = strings.names[detail as usize].clone();
+                                let from = strings
+                                    .names
+                                    .get(caller as usize)
+                                    .cloned()
+                                    .unwrap_or_default();
+                                if from.is_empty() {
+                                    tf!("Evento {ev}", "Event {ev}")
+                                } else {
+                                    tf!("Evento {ev} (da {from})", "Event {ev} (from {from})")
+                                }
+                            }
+                            Some(Cat::PluginTasks) => {
+                                crate::i18n::t("Task schedulato", "Scheduled task").to_string()
+                            }
+                            Some(Cat::Commands) => crate::i18n::t("Comando", "Command").to_string(),
+                            Some(Cat::Network) => {
+                                crate::i18n::t("Gestione pacchetti", "Packet handling").to_string()
+                            }
+                            _ => match st.owner {
+                                Some(o) => {
+                                    tf!("Chiamato da {}", "Called by {}", strings.names[o as usize])
+                                }
+                                None => crate::i18n::t("Altro", "Other").to_string(),
+                            },
+                        };
+                        strings.id(&label)
+                    });
+                if !open_entries.iter().any(|(_, key)| *key == (s, mid)) {
+                    open_entries.push((id, (s, mid)));
+                    *entries.entry((s, mid, ctx_id)).or_insert(0.0) += node.total;
+                }
             }
         }
         if !idle && first_method {
@@ -1117,25 +1168,23 @@ fn thread_plugin_hint(name: &str) -> Option<String> {
 
 fn thread_busy(p: &Profile, t: &Thread) -> (f64, Vec<(String, f64)>, Option<String>) {
     let mut busy = 0.0;
-    let mut tops: HashMap<(&str, &str), f64> = HashMap::default();
+    let mut tops: HashMap<u32, (f64, &Node)> = HashMap::default();
     let mut owners: HashMap<&str, f64> = HashMap::default();
-    let mut resolved: HashMap<(&str, &str, &str, i32), Option<&str>> = HashMap::default();
+    let mut resolved: Vec<Option<Option<&str>>> = Vec::new();
     let mask = idle_mask(t);
     let mut stack: Vec<(u32, Option<&str>)> = t.roots.iter().map(|r| (*r, None)).collect();
     while let Some((id, owner_parent)) = stack.pop() {
         let n = t.node(id);
         let idle = mask[id as usize];
-        let own = *resolved
-            .entry((n.class.as_str(), n.method.as_str(), n.desc.as_str(), n.line))
-            .or_insert_with(|| p.sources.resolve(n).filter(|s| !p.sources.is_builtin(s)));
+        let own = cached(&mut resolved, n.frame, || {
+            p.sources.resolve(n).filter(|s| !p.sources.is_builtin(s))
+        });
         let owner = own.or(owner_parent);
         if !idle {
             let s = t.self_time(id);
             if s > 0.0 {
                 busy += s;
-                *tops
-                    .entry((n.simple_class(), n.method.as_str()))
-                    .or_insert(0.0) += s;
+                tops.entry(n.method_key).or_insert((0.0, n)).0 += s;
                 if let Some(o) = owner {
                     *owners.entry(o).or_insert(0.0) += s;
                 }
@@ -1151,8 +1200,8 @@ fn thread_busy(p: &Profile, t: &Thread) -> (f64, Vec<(String, f64)>, Option<Stri
         .filter(|(_, v)| *v > busy * 0.2)
         .map(|(k, _)| k.to_string());
     let mut merged: HashMap<String, f64> = HashMap::default();
-    for ((c, m), v) in tops {
-        *merged.entry(format!("{c}.{m}")).or_insert(0.0) += v;
+    for (v, n) in tops.into_values() {
+        *merged.entry(n.short_label()).or_insert(0.0) += v;
     }
     (busy, merged.into_iter().collect(), owner)
 }

@@ -1,5 +1,3 @@
-use regex::Regex;
-
 const PAIRS: &[(&str, &str)] = &[
     ("<html lang=\"it\"", "<html lang=\"en\""),
     ("<i></i>In lag</div>", "<i></i>Lagging</div>"),
@@ -195,10 +193,42 @@ const PAIRS: &[(&str, &str)] = &[
 ];
 
 pub fn to_english(html: &str) -> String {
-    let mut out = html.to_string();
-    for (it, en) in PAIRS {
-        out = out.replace(it, en);
+    let mut starts: [Vec<usize>; 256] = std::array::from_fn(|_| Vec::new());
+    for (i, (it, _)) in PAIRS.iter().enumerate() {
+        starts[usize::from(it.as_bytes()[0])].push(i);
     }
-    let re = Regex::new(r"Thread «([^»]*)»: attivo (.*?) su (.*?) campionati \(([^)]*)%\)\. Le percentuali sono calcolate sul tempo attivo, esclusa l'attesa tra un tick e l'altro\. Ogni riga attribuisce il tempo alla categoria più specifica in cui si trova lo stack\.").expect("regex");
-    re.replace_all(&out, "Thread “$1”: active $2 of $3 sampled ($4%). Percentages are computed on active time, excluding the wait between ticks. Each row attributes time to the most specific category in the stack.").into_owned()
+    let bytes = html.as_bytes();
+    let mut out = String::with_capacity(html.len() + html.len() / 16);
+    let (mut copied, mut at) = (0, 0);
+    while at < bytes.len() {
+        let found = starts[usize::from(bytes[at])]
+            .iter()
+            .map(|i| PAIRS[*i])
+            .find(|(it, _)| bytes[at..].starts_with(it.as_bytes()));
+        match found {
+            Some((it, en)) => {
+                out.push_str(&html[copied..at]);
+                out.push_str(en);
+                at += it.len();
+                copied = at;
+            }
+            None => at += 1,
+        }
+    }
+    out.push_str(&html[copied..]);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PAIRS, to_english};
+
+    #[test]
+    fn every_pair_is_translated_in_one_pass() {
+        let page: String = PAIRS.iter().map(|(it, _)| format!("{it}|è|")).collect();
+        let sequential = PAIRS
+            .iter()
+            .fold(page.clone(), |out, (it, en)| out.replace(it, en));
+        assert_eq!(to_english(&page), sequential);
+    }
 }

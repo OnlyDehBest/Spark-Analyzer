@@ -2,6 +2,20 @@
 
 ## Non ancora rilasciato
 
+### Diagnosi più precisa nell'indicare il difetto
+- La causa principale, quando un punto del codice pesa almeno metà del problema, riporta anche plugin e metodo.
+- Su un server scarico (meno di 25 ms per tick, TPS pieni) le percentuali alte non diventano più problemi gravi e non viene
+  inventata una causa: viene detto quanto del tick è usato. Le chiamate bloccanti (database, HTTP, file) restano segnalate.
+- Un singolo tick lento non basta più a dichiarare il server in lag. Oltre i 100 ms è segnalato come blocco isolato.
+- Un plugin con una quota marginale di una categoria non viene più indicato come responsabile.
+- Un evento che rimbalza tra plugin non viene più contato due volte, e le percentuali non superano quella del plugin.
+
+### Analisi più veloce e più leggera
+- WebAssembly più piccolo del 35% e analisi dei profili grandi circa un terzo più rapida, con molta meno memoria.
+- Il report delle allocazioni è identico a ogni esecuzione (prima le righe a pari merito cambiavano ordine).
+- Corretti due problemi di robustezza: profili con riferimenti ciclici non bloccano più l'analisi e la cache delle pagine del
+  server non cresce più senza limite.
+
 ### Niente blocchi grigi sulle card toccate
 - Su telefono, toccando una card delle tabelle (Tempo main thread, Plugin e le altre) non compaiono più blocchi grigi
   dietro il testo. Su desktop resta un velo neutro solo con il mouse.

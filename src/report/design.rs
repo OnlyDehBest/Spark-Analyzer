@@ -1,12 +1,34 @@
-use regex::{Captures, Regex};
-use std::sync::LazyLock;
+fn rule_end(css: &str, from: usize) -> Option<usize> {
+    let open = from + css[from..].find(['{', '}'])?;
+    if css.as_bytes()[open] != b'{' {
+        return None;
+    }
+    let close = open + 1 + css[open + 1..].find(['{', '}'])?;
+    (css.as_bytes()[close] == b'}').then_some(close + 1)
+}
 
-static HERO_RULES: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\.hcard[^{}]*\{[^{}]*\}").expect("valid regex"));
+fn soften_hero_rules(css: &str) -> String {
+    const SELECTOR: &str = ".hcard";
+    let mut out = String::with_capacity(css.len());
+    let (mut copied, mut search) = (0, 0);
+    while let Some(found) = css[search..].find(SELECTOR) {
+        let start = search + found;
+        match rule_end(css, start + SELECTOR.len()) {
+            Some(end) => {
+                out.push_str(&css[copied..start]);
+                out.push_str(&css[start..end].replace("!important", ""));
+                copied = end;
+                search = end;
+            }
+            None => search = start + 1,
+        }
+    }
+    out.push_str(&css[copied..]);
+    out
+}
 
 pub fn layered(parts: &[&str]) -> String {
-    let legacy = parts.concat();
-    let legacy = HERO_RULES.replace_all(&legacy, |c: &Captures| c[0].replace("!important", ""));
+    let legacy = soften_hero_rules(&parts.concat());
     format!("@layer legacy{{{}}}{}", legacy, DESIGN_CSS)
 }
 
@@ -123,7 +145,7 @@ code{font-family:var(--mono);font-size:.9em;background:var(--card3);border:0;bor
 .sumcard,.sumcard.bad,.sumcard.wrn{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:start;margin:0 0 16px;padding:36px 40px;border:1px solid var(--line);border-radius:24px;background:var(--card)!important;box-shadow:none}
 .sumtxt{min-width:0}
 .sumtxt .l1{margin:0 0 14px;font:12.5px/1.6 var(--mono);color:var(--muted)}
-.sumtxt .ln{margin:0 0 8px;font-size:15.5px;line-height:1.55;color:var(--fg)}
+.sumtxt .ln{margin:0 0 8px;overflow-wrap:anywhere;font-size:15.5px;line-height:1.55;color:var(--fg)}
 .sumtxt .ln:first-of-type{margin-bottom:14px;font:650 clamp(22px,2.6vw,32px)/1.2 Inter,sans-serif;letter-spacing:-.03em;color:var(--hd)}
 .sumcard #copysum{justify-self:start;margin-top:14px;height:40px;font-size:13.5px}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
@@ -370,3 +392,23 @@ html{scroll-padding-top:80px}
 @media(hover:none),(max-width:700px){.panel table tbody tr:hover,.panel table tbody tr:hover td{background:none!important}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::soften_hero_rules;
+
+    #[test]
+    fn important_is_removed_only_inside_hero_rules() {
+        let css = ".a{x:1!important}.hcard h1{y:2!important}@media(x){.hcard{z:3!important}.b{w:4!important}}.hcard";
+        assert_eq!(
+            soften_hero_rules(css),
+            ".a{x:1!important}.hcard h1{y:2}@media(x){.hcard{z:3}.b{w:4!important}}.hcard"
+        );
+    }
+
+    #[test]
+    fn a_selector_without_its_own_block_is_left_alone() {
+        let css = "@media(x){.q .hcard}.b{w:4!important}";
+        assert_eq!(soften_hero_rules(css), css);
+    }
+}

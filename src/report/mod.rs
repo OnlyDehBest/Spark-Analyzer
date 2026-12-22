@@ -284,6 +284,48 @@ fn clip(s: &str, max: usize) -> String {
     format!("{}…", cut.trim_end_matches([',', ';', ':', '.', ' ']))
 }
 
+fn worst_tick(a: &Analysis) -> f64 {
+    a.windows.iter().map(|w| w.mspt_max).fold(0.0f64, f64::max)
+}
+
+fn idle_lines(busy: f64, a: &Analysis) -> [String; 2] {
+    let head = tf!(
+        "Server scarico: il main thread usa {} ms per tick su 50",
+        "Idle server: the main thread uses {} ms of the 50 ms tick",
+        fmt_num(busy)
+    );
+    let detail = if a.spikes.is_empty() {
+        crate::i18n::t(
+            "Non c'è un difetto da correggere",
+            "There is no defect to fix",
+        )
+        .to_string()
+    } else {
+        tf!(
+            "Solo episodi isolati oltre i 50 ms (peggiore {} ms): per trovarne la causa registra con /spark profiler start --only-ticks-over 50",
+            "Only isolated ticks above 50 ms (worst {} ms): to find their cause record with /spark profiler start --only-ticks-over 50",
+            fmt_num(worst_tick(a))
+        )
+    };
+    [head, detail]
+}
+
+fn dominant_culprit(f: &Finding) -> Option<&str> {
+    if f.area != "Main thread" {
+        return None;
+    }
+    let first = f.culprits.first()?;
+    let (who, share) = first.rsplit_once(" (")?;
+    let pct: f64 = share
+        .split_once(rules::PV_OPEN)?
+        .1
+        .split_once(rules::PV_CLOSE)?
+        .0
+        .parse()
+        .ok()?;
+    (pct >= f.impact_pct * 0.5).then_some(who)
+}
+
 pub fn summarize(m: &MetaInfo, a: &Analysis, findings: &[Finding]) -> Summary {
     let t = crate::i18n::t;
     let overview = t("Panoramica", "Overview");
@@ -311,6 +353,18 @@ pub fn summarize(m: &MetaInfo, a: &Analysis, findings: &[Finding]) -> Summary {
     let relevant = |f: &&Finding| {
         f.severity < rules::Severity::Info && f.area != overview && f.area != profile
     };
+    let calm = findings.iter().any(|f| {
+        f.area == overview
+            && f.title
+                == t(
+                    "Nessun lag evidente nel periodo profilato",
+                    "No evident lag in the profiled period",
+                )
+    });
+    let headroom = a
+        .main
+        .busy_per_tick
+        .filter(|b| calm && *b < rules::UNLOADED_MS_PER_TICK);
     let penalty: f64 = findings
         .iter()
         .filter(relevant)
@@ -333,13 +387,23 @@ pub fn summarize(m: &MetaInfo, a: &Analysis, findings: &[Finding]) -> Summary {
         .iter()
         .filter(relevant)
         .filter(|f| f.is_consumer())
+        .filter(|f| headroom.is_none() || f.severity <= rules::Severity::Alto)
         .min_by(|a, b| curate::consumer_order(a, b));
     let cause = top.map(|f| {
-        let title = rules::plain_pv(&f.title);
+        let mut title = rules::plain_pv(&f.title);
         if f.impact_pct >= 1.0 && !title.contains('%') {
-            format!("{title} ({}%)", fmt_num(f.impact_pct))
-        } else {
-            title
+            title = format!("{title} ({}%)", fmt_num(f.impact_pct));
+        }
+        if f.is_spike_area() {
+            title = tf!(
+                "{title} (tick peggiore {} ms)",
+                "{title} (worst tick {} ms)",
+                fmt_num(worst_tick(a))
+            );
+        }
+        match dominant_culprit(f) {
+            Some(who) => format!("{title}: {who}"),
+            None => title,
         }
     });
     let action = top
@@ -376,6 +440,7 @@ pub fn summarize(m: &MetaInfo, a: &Analysis, findings: &[Finding]) -> Summary {
     let mut lines = vec![head];
     match &cause {
         Some(c) => lines.push(tf!("Causa principale: {c}", "Main cause: {c}")),
+        None if headroom.is_some() => lines.extend(idle_lines(headroom.unwrap_or_default(), a)),
         None => lines.push(
             t(
                 "Nessun problema rilevante trovato nel profilo",

@@ -10,7 +10,7 @@ fn main() {
         panic!("non è un sampler")
     };
     let t = Instant::now();
-    let p = sparkscope::model::Profile::from_proto(*data);
+    let p = sparkscope::model::Profile::from_sampler(*data);
     let model = t.elapsed();
     let t = Instant::now();
     let a = sparkscope::analysis::analyze(&p);

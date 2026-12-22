@@ -24,6 +24,9 @@ const MAX_UPLOAD: usize = 512 * 1024 * 1024;
 const MAX_HOT: usize = 30;
 const SWEEP_EVERY: std::time::Duration = std::time::Duration::from_secs(3600);
 const MAX_STAGED: usize = 12;
+const MAX_CACHED_PAGES: usize = 16;
+
+type PageCache = HashMap<(Lang, String), Arc<Vec<u8>>>;
 
 struct Staged {
     id: String,
@@ -36,7 +39,7 @@ struct Staged {
 struct Stored {
     meta: ArchivedReport,
     payload: Option<Payload>,
-    cache: HashMap<(Lang, String), Arc<Vec<u8>>>,
+    cache: PageCache,
 }
 
 #[derive(Clone)]
@@ -967,8 +970,30 @@ fn render(bytes: &[u8], name: &str, key: Option<&str>, windows: &str) -> Result<
     Ok(webui::render_report(&r, heap_report.as_ref()))
 }
 
+fn canonical_windows(spec: &str) -> String {
+    let mut windows: Vec<usize> = spec
+        .split(',')
+        .filter_map(|w| w.trim().parse().ok())
+        .collect();
+    windows.sort_unstable();
+    windows.dedup();
+    windows
+        .iter()
+        .map(usize::to_string)
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn remember_page(cache: &mut PageCache, key: (Lang, String), page: Arc<Vec<u8>>) {
+    if cache.len() >= MAX_CACHED_PAGES && !cache.contains_key(&key) {
+        cache.clear();
+    }
+    cache.insert(key, page);
+}
+
 fn report_html(st: &State, id: &str, lang: Lang, windows: &str) -> Option<Result<Arc<Vec<u8>>>> {
-    let ck = (lang, windows.to_string());
+    let windows = canonical_windows(windows);
+    let ck = (lang, windows.clone());
     {
         let reports = st.reports.lock().unwrap_or_else(|e| e.into_inner());
         let r = reports.iter().find(|r| r.meta.id == id)?;
@@ -983,7 +1008,7 @@ fn report_html(st: &State, id: &str, lang: Lang, windows: &str) -> Option<Result
     };
     let rendered = match (&payload.second, &meta.second_name) {
         (Some(b), Some(nb)) => render_comparison(&payload.first, &meta.name, b, nb),
-        _ => render(&payload.first, &meta.name, meta.key.as_deref(), windows),
+        _ => render(&payload.first, &meta.name, meta.key.as_deref(), &windows),
     };
     let out = match rendered {
         Ok(o) => o,
@@ -992,7 +1017,7 @@ fn report_html(st: &State, id: &str, lang: Lang, windows: &str) -> Option<Result
     let page = final_page(&out.html);
     let mut reports = st.reports.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(r) = reports.iter_mut().find(|r| r.meta.id == id) {
-        r.cache.insert(ck, Arc::clone(&page));
+        remember_page(&mut r.cache, ck, Arc::clone(&page));
     }
     Some(Ok(page))
 }
@@ -1585,6 +1610,22 @@ mod tests {
         let mut up = summary_upload();
         super::accept_piece(&mut up, 0, 10, vec![1; 10]).unwrap();
         assert!(super::accept_piece(&mut up, 5, 15, vec![2; 10]).is_err());
+    }
+
+    #[test]
+    fn equivalent_window_filters_share_one_cache_key() {
+        assert_eq!(super::canonical_windows("3,1,1, 2,x,"), "1,2,3");
+        assert_eq!(super::canonical_windows(""), "");
+    }
+
+    #[test]
+    fn the_page_cache_stays_bounded() {
+        let mut cache = super::PageCache::new();
+        for i in 0..super::MAX_CACHED_PAGES * 3 {
+            let key = (super::Lang::En, i.to_string());
+            super::remember_page(&mut cache, key, std::sync::Arc::new(Vec::new()));
+        }
+        assert!(cache.len() <= super::MAX_CACHED_PAGES);
     }
 
     #[test]

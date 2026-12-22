@@ -159,8 +159,8 @@ fn starts_any(s: &str, prefixes: &[&str]) -> bool {
 }
 
 pub fn categorize(node: &Node) -> Option<Cat> {
-    let class = node.class.as_str();
-    let method = node.method.as_str();
+    let class = &*node.class;
+    let method = &*node.method;
     if class.is_empty() {
         return native_category(method);
     }
@@ -899,8 +899,8 @@ pub fn is_blocking_frame(class: &str, method: &str) -> bool {
 }
 
 pub fn is_generic_idle(node: &Node) -> bool {
-    let class = node.class.as_str();
-    let method = node.method.as_str();
+    let class = &*node.class;
+    let method = &*node.method;
     if is_blocking_frame(class, method) {
         return true;
     }
@@ -951,7 +951,7 @@ pub fn is_generic_idle(node: &Node) -> bool {
 pub fn is_server_idle_marker(node: &Node) -> bool {
     let simple = node.simple_class();
     let outer = simple.split('$').next().unwrap_or(simple);
-    let method = node.method.as_str();
+    let method = &*node.method;
     matches!(
         outer,
         "MinecraftServer" | "DedicatedServer" | "MinecraftDedicatedServer" | "IntegratedServer"
@@ -972,7 +972,7 @@ pub fn is_server_idle_marker(node: &Node) -> bool {
 pub fn is_wait_helper(node: &Node) -> bool {
     let simple = node.simple_class();
     let outer = simple.split('$').next().unwrap_or(simple);
-    let method = node.method.as_str();
+    let method = &*node.method;
     matches!(
         outer,
         "MinecraftServer"
@@ -1011,13 +1011,13 @@ pub fn is_server_loop(node: &Node) -> bool {
     let simple = node.simple_class();
     matches!(simple, "MinecraftServer" | "DedicatedServer")
         && matches!(
-            node.method.as_str(),
+            &*node.method,
             "runServer" | "run" | "lambda$spin$0" | "lambda$spin$2" | "spin"
         )
 }
 
 pub fn entity_type(node: &Node) -> Option<String> {
-    let class = node.class.as_str();
+    let class = &*node.class;
     if !(class.starts_with("net.minecraft.world.entity.")
         || class.starts_with("net.minecraft.entity.")
         || class.starts_with("net.minecraft.server.level.ServerPlayer"))
@@ -1029,7 +1029,7 @@ pub fn entity_type(node: &Node) -> Option<String> {
     {
         return None;
     }
-    let method = node.method.as_str();
+    let method = &*node.method;
     if !matches!(
         method,
         "tick"
@@ -1094,7 +1094,7 @@ pub fn entity_type(node: &Node) -> Option<String> {
 }
 
 pub fn block_entity_type(node: &Node) -> Option<String> {
-    let class = node.class.as_str();
+    let class = &*node.class;
     if !(class.starts_with("net.minecraft.world.level.block.entity.")
         || class.starts_with("net.minecraft.block.entity."))
     {

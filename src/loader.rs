@@ -1,17 +1,19 @@
 #![cfg_attr(not(feature = "cli"), allow(unused_imports, dead_code))]
 
+use std::borrow::Cow;
 use std::io::Read;
 use std::path::Path;
 
 use anyhow::{Context, Result, anyhow, bail};
 use prost::Message;
 
-use crate::proto::{HealthData, HeapData, SamplerData};
+use crate::proto::{HealthData, HeapData};
+use crate::sampler::{self, Sampler};
 
 pub const DEFAULT_BYTEBIN: &str = "https://spark-usercontent.lucko.me/";
 
 pub enum Payload {
-    Sampler(Box<SamplerData>),
+    Sampler(Box<Sampler>),
     Heap(Box<HeapData>),
     Health(Box<HealthData>),
 }
@@ -258,32 +260,39 @@ pub fn upload(bytes: &[u8], content_type: &str, bytebin: &str) -> Result<String>
     Ok(key)
 }
 
-fn maybe_gunzip(bytes: &[u8]) -> Result<Vec<u8>> {
+fn maybe_gunzip(bytes: &[u8]) -> Result<Cow<'_, [u8]>> {
     if is_gzip(bytes) {
-        let mut out = Vec::with_capacity(bytes.len() * 4);
+        let mut out = Vec::with_capacity(inflated_size_hint(bytes));
         flate2::read::MultiGzDecoder::new(bytes)
             .read_to_end(&mut out)
             .context(crate::i18n::t(
                 "decompressione gzip fallita",
                 "gzip decompression failed",
             ))?;
-        Ok(out)
+        Ok(Cow::Owned(out))
     } else {
-        Ok(bytes.to_vec())
+        Ok(Cow::Borrowed(bytes))
     }
+}
+
+fn inflated_size_hint(bytes: &[u8]) -> usize {
+    let trailer = bytes
+        .last_chunk::<4>()
+        .map_or(0, |t| u32::from_le_bytes(*t)) as usize;
+    trailer.clamp(bytes.len() * 2, bytes.len().saturating_mul(16)) + 32
 }
 
 fn decode(raw: &[u8], hint: Hint) -> Result<Payload> {
     let bytes = maybe_gunzip(raw)?;
     match hint {
-        Hint::Sampler => return Ok(Payload::Sampler(Box::new(SamplerData::decode(&*bytes)?))),
+        Hint::Sampler => return Ok(Payload::Sampler(Box::new(sampler::decode(&bytes)?))),
         Hint::Heap => return Ok(Payload::Heap(Box::new(HeapData::decode(&*bytes)?))),
         Hint::Health => return Ok(Payload::Health(Box::new(HealthData::decode(&*bytes)?))),
         Hint::Unknown => {}
     }
     let mut errors: Vec<String> = Vec::new();
-    match SamplerData::decode(&*bytes) {
-        Ok(s) if s.metadata.is_some() && (!s.threads.is_empty() || looks_like_sampler(&s)) => {
+    match sampler::decode(&bytes) {
+        Ok(s) if s.data.metadata.is_some() && (!s.threads.is_empty() || looks_like_sampler(&s)) => {
             return Ok(Payload::Sampler(Box::new(s)));
         }
         Ok(_) => errors.push(crate::i18n::t("sampler: nessun dato", "sampler: no data").into()),
@@ -302,8 +311,9 @@ fn decode(raw: &[u8], hint: Hint) -> Result<Payload> {
     bail!("{}", describe_unknown(raw, &bytes, &errors))
 }
 
-fn looks_like_sampler(s: &SamplerData) -> bool {
+fn looks_like_sampler(s: &Sampler) -> bool {
     let m = s
+        .data
         .metadata
         .as_ref()
         .map(|m| m.start_time > 0 || m.interval > 0 || m.platform_metadata.is_some());

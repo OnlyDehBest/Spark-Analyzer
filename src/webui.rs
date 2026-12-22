@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use crate::heap::HeapReport;
 use crate::report::html::{ANIM_JS, CSS, FAVICON, LOGO_SVG, esc, icon};
 use crate::report::{Report, fmt_duration, fmt_num};
@@ -234,6 +236,10 @@ pub fn with_static_actions(html: &str, home: &str) -> String {
     html.replacen(r#"<div class="actions">"#, &buttons, 1)
 }
 
+static SHELL_CSS: LazyLock<String> = LazyLock::new(|| {
+    crate::report::design::layered(&[CSS, EXTRA_CSS, crate::report::polish::POLISH_CSS])
+});
+
 pub struct Page<'a> {
     pub crumb: &'a str,
     pub lang_switch: &'a str,
@@ -257,7 +263,7 @@ pub fn shell(p: &Page) -> String {
         crate::i18n::lang().code(),
         FAVICON,
         esc(p.title),
-        crate::report::design::layered(&[CSS, EXTRA_CSS, crate::report::polish::POLISH_CSS]),
+        *SHELL_CSS,
         esc(p.home),
         LOGO_SVG,
         esc(p.home),
