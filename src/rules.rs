@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::analysis::{Analysis, CatStat, Stat};
+use crate::analysis::{Analysis, CatStat, RegionView, Stat};
 use crate::config::{Cfg, Found, ServerConfig};
 use crate::model::{Mode, Profile};
 use crate::patterns::Cat;
@@ -190,6 +190,7 @@ impl<'a> Ctx<'a> {
 
     fn unloaded(&self) -> bool {
         !self.lagging
+            && !matches!(self.a.regions, RegionView::Missing | RegionView::Averaged)
             && self
                 .a
                 .main
@@ -908,7 +909,57 @@ fn profile_advice(c: &Ctx, out: &mut Vec<Finding>) {
     });
 }
 
+pub fn region_hint(canvas: bool) -> &'static str {
+    if canvas {
+        crate::i18n::t(
+            "Per la regione lenta, in gioco e stando al suo interno: /spark profiler start --region ~ ~ --timeout 600",
+            "For the slow region, in game while standing inside it: /spark profiler start --region ~ ~ --timeout 600",
+        )
+    } else {
+        crate::i18n::t(
+            "Trova la regione lenta con /tps, poi registra con /spark profiler start --thread * --timeout 600",
+            "Find the slow region with /tps, then record with /spark profiler start --thread * --timeout 600",
+        )
+    }
+}
+
+fn missing_regions(c: &Ctx, out: &mut Vec<Finding>) {
+    let threads: Vec<String> = c.p.threads.iter().map(|t| t.name.clone()).take(8).collect();
+    out.push(Finding {
+        severity: Severity::Alto,
+        area: crate::i18n::t("Profilo", "Profile").into(),
+        title: crate::i18n::t(
+            "Il profilo non contiene i thread di regione",
+            "The profile does not contain the region threads",
+        )
+        .into(),
+        impact_pct: 0.0,
+        evidence: vec![tf!(
+            "Thread registrati: {}",
+            "Recorded threads: {}",
+            threads.join(", ")
+        )],
+        explanation: crate::i18n::t(
+            "Su Folia il server calcola i tick sui thread «Folia Region Scheduler Thread», che questo profilo non ha campionato: il «Server thread» dopo l'avvio resta fermo. Da questo file non si può dire cosa causa il lag.",
+            "On Folia the server ticks on the “Folia Region Scheduler Thread” threads, which this profile did not sample: the “Server thread” just sleeps after startup. This file cannot tell what causes the lag.",
+        )
+        .into(),
+        solutions: vec![
+            crate::i18n::t(
+                "Registra di nuovo con /spark profiler start --thread * --timeout 600",
+                "Record again with /spark profiler start --thread * --timeout 600",
+            )
+            .into(),
+        ],
+        culprits: Vec::new(),
+    });
+}
+
 fn overview(c: &Ctx, out: &mut Vec<Finding>) {
+    if c.a.regions == RegionView::Missing {
+        missing_regions(c, out);
+        return;
+    }
     let mut ev = Vec::new();
     if let Some(t) = c.tps {
         ev.push(tf!("TPS ultimo minuto: {}", "TPS last minute: {}", f(t)));
@@ -968,6 +1019,19 @@ fn overview(c: &Ctx, out: &mut Vec<Finding>) {
             crate::i18n::t(
                 "Il main thread in media rientra nel budget di 50 ms, ma almeno un tick ha superato i 100 ms: le percentuali medie qui sotto non spiegano quel blocco. Registra con /spark profiler start --only-ticks-over 100 per vedere cosa succede in quei tick.",
                 "On average the main thread stays within the 50 ms budget, but at least one tick took over 100 ms: the average percentages below do not explain that stall. Record with /spark profiler start --only-ticks-over 100 to see what happens in those ticks.",
+            ),
+        )
+    } else if c.a.regions == RegionView::Averaged {
+        ev.push(region_hint(c.p.platform_contains("canvas")).into());
+        (
+            Severity::Info,
+            crate::i18n::t(
+                "Server a regioni: le medie non escludono il lag di una regione",
+                "Regionised server: averages do not rule out a lagging region",
+            ),
+            crate::i18n::t(
+                "I campioni di tutti i thread di tick sono sommati e le regioni passano da un thread all'altro: una sola regione in ritardo si confonde nella media. Le percentuali dicono dove va il tempo, non se una regione è in ritardo.",
+                "Samples from every tick thread are added together and regions move between threads: a single lagging region disappears into the average. The percentages show where the time goes, not whether a region is behind.",
             ),
         )
     } else {
@@ -2489,7 +2553,14 @@ fn spike_rules(c: &Ctx, out: &mut Vec<Finding>) {
     if c.a.periodic_spikes.is_some() {
         solutions.push(crate::i18n::t("Picchi periodici: controlla autosave (chunks.max-auto-save-chunks-per-tick), backup automatici e task dei plugin con timer fisso", "Periodic spikes: check autosave (chunks.max-auto-save-chunks-per-tick), automatic backups and plugin tasks with fixed timers").into());
     }
-    solutions.push(crate::i18n::t("Per isolare meglio i picchi registra un profilo con /spark profiler start --only-ticks-over 100 --timeout 600", "To better isolate the spikes record a profile with /spark profiler start --only-ticks-over 100 --timeout 600").into());
+    let mut isolate = crate::i18n::t("Per isolare meglio i picchi registra un profilo con /spark profiler start --only-ticks-over 100 --timeout 600", "To better isolate the spikes record a profile with /spark profiler start --only-ticks-over 100 --timeout 600").to_string();
+    if c.p.platform_contains("canvas") {
+        isolate.push_str(crate::i18n::t(
+            " --region ~ ~ (su Canvas il conteggio dei tick funziona solo così)",
+            " --region ~ ~ (on Canvas tick counting only works this way)",
+        ));
+    }
+    solutions.push(isolate);
     out.push(Finding {
         severity: if n * 3 >= total { Severity::Alto } else { Severity::Medio },
         area: crate::i18n::t("Picchi di lag", "Lag spikes").into(),

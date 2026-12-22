@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
@@ -103,8 +104,74 @@ impl Thread {
         let n = self.name.to_ascii_lowercase();
         n == "server thread"
             || n.starts_with("server thread")
-            || n.contains("region scheduler thread")
             || n.starts_with("tick thread")
+            || self.is_region_thread()
+    }
+
+    pub fn is_region_thread(&self) -> bool {
+        self.name
+            .to_ascii_lowercase()
+            .contains("region scheduler thread")
+    }
+
+    fn pool_size(&self) -> usize {
+        self.name
+            .rsplit_once(" (x")
+            .and_then(|(_, n)| n.strip_suffix(')'))
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(1)
+    }
+
+    pub fn merged(threads: &[&Thread]) -> Thread {
+        let size: usize = threads.iter().map(|t| t.pool_size()).sum();
+        let base = threads.first().map_or("", |t| {
+            let name = t.name.rsplit_once(" (x").map_or(t.name.as_str(), |x| x.0);
+            name.rsplit_once(" #").map_or(name, |x| x.0)
+        });
+        let windows = threads.iter().map(|t| t.windows).max().unwrap_or(0);
+        let mut out = Thread {
+            name: format!("{base} (x{size})"),
+            nodes: Vec::new(),
+            roots: Vec::new(),
+            windows,
+            node_times: Vec::new(),
+            total: 0.0,
+            window_totals: vec![0.0; windows],
+        };
+        let mut index: HashMap<(Option<u32>, u32), u32> = HashMap::new();
+        for thread in threads {
+            out.total += thread.total;
+            for (sum, value) in out.window_totals.iter_mut().zip(&thread.window_totals) {
+                *sum += value;
+            }
+            let mut stack: Vec<(u32, Option<u32>)> =
+                thread.roots.iter().rev().map(|r| (*r, None)).collect();
+            while let Some((id, parent)) = stack.pop() {
+                let node = thread.node(id);
+                let target = *index.entry((parent, node.frame)).or_insert_with(|| {
+                    let new = out.nodes.len() as u32;
+                    out.nodes.push(Node {
+                        parent,
+                        children: Vec::new(),
+                        total: 0.0,
+                        ..node.clone()
+                    });
+                    out.node_times.resize(out.nodes.len() * windows, 0.0);
+                    match parent {
+                        Some(p) => out.nodes[p as usize].children.push(new),
+                        None => out.roots.push(new),
+                    }
+                    new
+                });
+                out.nodes[target as usize].total += node.total;
+                let start = target as usize * windows;
+                for (sum, value) in out.node_times[start..].iter_mut().zip(thread.times_of(id)) {
+                    *sum += value;
+                }
+                stack.extend(node.children.iter().rev().map(|c| (*c, Some(target))));
+            }
+        }
+        out
     }
 }
 
@@ -381,7 +448,12 @@ impl Profile {
     pub fn server_thread(&self) -> Option<usize> {
         self.threads
             .iter()
-            .position(|t| t.name.eq_ignore_ascii_case("server thread"))
+            .position(|t| t.is_region_thread())
+            .or_else(|| {
+                self.threads
+                    .iter()
+                    .position(|t| t.name.eq_ignore_ascii_case("server thread"))
+            })
             .or_else(|| self.threads.iter().position(|t| t.is_server_thread()))
     }
 
@@ -389,6 +461,43 @@ impl Profile {
         self.thread_override
             .or_else(|| self.server_thread())
             .unwrap_or(0)
+    }
+
+    pub fn main_thread(&self) -> Cow<'_, Thread> {
+        if self.thread_override.is_none() {
+            let regions: Vec<&Thread> = self
+                .threads
+                .iter()
+                .filter(|t| t.is_region_thread())
+                .collect();
+            if regions.len() > 1 {
+                return Cow::Owned(Thread::merged(&regions));
+            }
+        }
+        Cow::Borrowed(&self.threads[self.main_thread_index()])
+    }
+
+    pub fn platform_contains(&self, needle: &str) -> bool {
+        self.meta.platform_metadata.as_ref().is_some_and(|p| {
+            format!("{} {}", p.brand, p.name)
+                .to_ascii_lowercase()
+                .contains(needle)
+        })
+    }
+
+    pub fn is_regionized(&self) -> bool {
+        self.platform_contains("folia")
+            || self.platform_contains("canvas")
+            || self.threads.iter().any(Thread::is_region_thread)
+    }
+
+    pub fn missing_region_threads(&self) -> bool {
+        self.thread_override.is_none()
+            && self.is_regionized()
+            && !self
+                .threads
+                .iter()
+                .any(|t| t.is_region_thread() || t.name.starts_with("All ("))
     }
 
     pub fn duration_ms(&self) -> i64 {

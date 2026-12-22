@@ -2,6 +2,14 @@
 
 ## Non ancora rilasciato
 
+### Folia e Canvas
+- Vengono analizzati tutti i thread di regione insieme, anche se il profilo contiene un «Server thread» fermo.
+- Le attese degli scheduler di Folia e Canvas sono riconosciute: prima il tempo fermo contava come lavoro.
+- Un profilo Folia senza i thread di regione (quello di `/spark profiler` senza opzioni) viene segnalato come incompleto,
+  con il comando giusto, invece di risultare «server scarico».
+- Senza i tempi dei singoli tick un server a regioni non è mai dichiarato scarico: viene indicato come controllare la
+  regione lenta (`--region ~ ~` su Canvas, `/tps` su Folia).
+
 ### Diagnosi più precisa nell'indicare il difetto
 - La causa principale, quando un punto del codice pesa almeno metà del problema, riporta anche plugin e metodo.
 - Su un server scarico (meno di 25 ms per tick, TPS pieni) le percentuali alte non diventano più problemi gravi e non viene

@@ -965,7 +965,12 @@ pub fn is_server_idle_marker(node: &Node) -> bool {
             | "recordTaskExecutionTimeWhileWaiting"
     ) || matches!(
         outer,
-        "SchedulerThreadPool" | "TickRegionScheduler" | "TickThread"
+        "SchedulerThreadPool"
+            | "TickRegionScheduler"
+            | "TickThread"
+            | "EDFSchedulerThreadPool"
+            | "StealingScheduledThreadPool"
+            | "AffinitySchedulerThreadPool"
     )
 }
 

@@ -13,7 +13,7 @@ pub mod reliability;
 
 use serde::Serialize;
 
-use crate::analysis::Analysis;
+use crate::analysis::{Analysis, RegionView};
 use crate::model::Profile;
 use crate::proto::sampler_metadata::SamplerEngine;
 pub use crate::rules::ConfigChange;
@@ -310,6 +310,35 @@ fn idle_lines(busy: f64, a: &Analysis) -> [String; 2] {
     [head, detail]
 }
 
+fn incomplete_summary(findings: &[Finding]) -> Summary {
+    let t = crate::i18n::t;
+    let finding = findings.iter().find(|f| {
+        f.title
+            == t(
+                "Il profilo non contiene i thread di regione",
+                "The profile does not contain the region threads",
+            )
+    });
+    let action = finding.and_then(|f| f.solutions.first()).cloned();
+    let grade = t("Non valutabile", "Not assessable").to_string();
+    let mut lines = vec![tf!(
+        "Salute {}: il profilo non contiene i thread di regione",
+        "Health {}: the profile does not contain the region threads",
+        grade.to_ascii_lowercase()
+    )];
+    if let Some(ac) = &action {
+        lines.push(ac.clone());
+    }
+    Summary {
+        score: 0,
+        grade,
+        level: "wrn".into(),
+        cause: None,
+        action,
+        lines,
+    }
+}
+
 fn dominant_culprit(f: &Finding) -> Option<&str> {
     if f.area != "Main thread" {
         return None;
@@ -437,6 +466,9 @@ pub fn summarize(m: &MetaInfo, a: &Analysis, findings: &[Finding]) -> Summary {
             a.windows.len()
         ));
     }
+    if a.regions == RegionView::Missing {
+        return incomplete_summary(findings);
+    }
     let mut lines = vec![head];
     match &cause {
         Some(c) => lines.push(tf!("Causa principale: {c}", "Main cause: {c}")),
@@ -451,6 +483,14 @@ pub fn summarize(m: &MetaInfo, a: &Analysis, findings: &[Finding]) -> Summary {
     }
     if let Some(ac) = &action {
         lines.push(tf!("Primo intervento: {ac}", "First step: {ac}"));
+    }
+    if a.regions == RegionView::Averaged && m.mspt_max.is_none() {
+        lines.push(tf!(
+            "Thread di tick occupati in media al {}%: la media non esclude una regione in ritardo. {}",
+            "Tick threads busy {}% on average: the average does not rule out a lagging region. {}",
+            fmt_num(a.main.busy_pct),
+            rules::region_hint(m.platform.to_ascii_lowercase().contains("canvas"))
+        ));
     }
     Summary {
         score,

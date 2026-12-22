@@ -1,4 +1,5 @@
 use rustc_hash::FxHashMap as HashMap;
+use std::borrow::Cow;
 use std::cmp::Ordering;
 
 use serde::Serialize;
@@ -140,8 +141,34 @@ pub struct MainStats {
     pub blocking: f64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RegionView {
+    Single,
+    Missing,
+    Averaged,
+    WithinBudget,
+}
+
+fn region_view(p: &Profile, windows: &[WindowStat]) -> RegionView {
+    if !p.is_regionized() {
+        RegionView::Single
+    } else if p.missing_region_threads() {
+        RegionView::Missing
+    } else if !windows.is_empty()
+        && windows
+            .iter()
+            .all(|w| w.mspt_max > 0.0 && w.mspt_max <= 50.0)
+    {
+        RegionView::WithinBudget
+    } else {
+        RegionView::Averaged
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct Analysis {
+    pub regions: RegionView,
     pub mode: Mode,
     pub unit: String,
     pub main: MainStats,
@@ -285,8 +312,9 @@ pub fn idle_mask(t: &Thread) -> Vec<bool> {
 }
 
 pub fn analyze(p: &Profile) -> Analysis {
-    let main_idx = p.main_thread_index();
-    let thread = &p.threads[main_idx];
+    let merged = p.main_thread();
+    let thread: &Thread = &merged;
+    let main_idx = matches!(merged, Cow::Borrowed(_)).then(|| p.main_thread_index());
     let w = thread.windows;
     let idle_mask = idle_mask(thread);
     let mut idle_sub = vec![0.0f64; thread.nodes.len()];
@@ -957,6 +985,7 @@ pub fn analyze(p: &Profile) -> Analysis {
     );
 
     Analysis {
+        regions: region_view(p, &windows),
         mode: p.mode,
         unit: p.mode.unit().to_string(),
         main,
@@ -1079,11 +1108,11 @@ fn example_stack(thread: &Thread, id: u32) -> Vec<String> {
     frames
 }
 
-fn summarize_threads(p: &Profile, main_idx: usize, main: &MainStats) -> Vec<ThreadSummary> {
+fn summarize_threads(p: &Profile, main_idx: Option<usize>, main: &MainStats) -> Vec<ThreadSummary> {
     let grand: f64 = p.threads.iter().map(|t| t.total).sum();
     let mut out = Vec::new();
     for (i, t) in p.threads.iter().enumerate() {
-        if i == main_idx {
+        if Some(i) == main_idx {
             out.push(ThreadSummary {
                 name: t.name.clone(),
                 total: t.total,
@@ -1421,7 +1450,8 @@ pub fn render_tree(
     filter: Option<&str>,
 ) -> String {
     use std::fmt::Write;
-    let t = &p.threads[p.main_thread_index()];
+    let merged = p.main_thread();
+    let t: &Thread = &merged;
     let busy = a.main.busy.max(1e-9);
     let mask = idle_mask(t);
     let mut busy_of: Vec<f64> = vec![0.0; t.nodes.len()];

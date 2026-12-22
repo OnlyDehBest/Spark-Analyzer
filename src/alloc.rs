@@ -442,7 +442,7 @@ pub fn analyze(p: &Profile) -> AllocReport {
     }
     let total: f64 = thread_bytes.values().sum();
     let pct = |v: f64| if total > 0.0 { v / total * 100.0 } else { 0.0 };
-    let main = &p.threads[p.main_thread_index()];
+    let main = p.main_thread();
     let main_pct = pct(main.total.max(0.0));
     let duration_s = p.duration_ms() as f64 / 1000.0;
     let rate_bps = (duration_s > 0.0 && total > 0.0).then(|| total / duration_s);
