@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 
 use sparkscope::analysis;
 use sparkscope::model::Profile;
+use sparkscope::patterns::Cat;
 use sparkscope::proto::*;
 use sparkscope::report::{self, Report};
 use sparkscope::rules::Severity;
@@ -347,4 +348,61 @@ fn an_event_fired_back_through_another_plugin_is_not_counted_twice() {
         "entries {entries} > plugin {}",
         source.incl_pct
     );
+}
+
+const BLOCK: &str = "org.bukkit.craftbukkit.block.CraftBlock";
+const LEVEL_BASE: &str = "net.minecraft.world.level.Level";
+const CHUNKS: &str = "net.minecraft.server.level.ServerChunkCache";
+const EXECUTOR: &str = "net.minecraft.server.level.ServerChunkCache$MainThreadExecutor";
+
+fn loads_chunks(r: &Report) -> bool {
+    r.analysis
+        .categories
+        .iter()
+        .any(|c| c.cat == Cat::ChunkLoadSync)
+}
+
+fn scanner(tail: &[Frame<'static>]) -> Report {
+    let mut frames = vec![
+        ("demo.heavy.BlockScanner", "scanBlocks", ""),
+        (BLOCK, "getType", ""),
+        (LEVEL_BASE, "getBlockState", ""),
+        (LEVEL_BASE, "getChunk", ""),
+        (CHUNKS, "getChunk", ""),
+    ];
+    frames.extend_from_slice(tail);
+    Server::new()
+        .plugin("demo.heavy.BlockScanner", "DemoHeavy")
+        .work(40.0, &frames)
+        .report()
+}
+
+#[test]
+fn reading_blocks_of_a_loaded_chunk_is_not_a_chunk_load() {
+    let r = scanner(&[(
+        "ca.spottedleaf.concurrentutil.map.ConcurrentChainedLong2ReferenceHashTable",
+        "getNode",
+        "",
+    )]);
+    assert!(!loads_chunks(&r));
+    assert!(
+        r.findings
+            .iter()
+            .all(|f| !f.title.to_lowercase().contains("chunk")),
+        "nessun rilievo sui chunk per una lettura in memoria"
+    );
+}
+
+#[test]
+fn waiting_for_a_chunk_is_still_a_chunk_load() {
+    let r = scanner(&[
+        (EXECUTOR, "managedBlock", ""),
+        ("java.util.concurrent.locks.LockSupport", "parkNanos", ""),
+    ]);
+    assert!(loads_chunks(&r));
+    let joined = scanner(&[
+        (CHUNKS, "syncLoad", ""),
+        ("java.util.concurrent.CompletableFuture", "join", ""),
+    ]);
+    assert!(loads_chunks(&joined));
 }

@@ -9,6 +9,8 @@
   con il comando giusto, invece di risultare «server scarico».
 - Senza i tempi dei singoli tick un server a regioni non è mai dichiarato scarico: viene indicato come controllare la
   regione lenta (`--region ~ ~` su Canvas, `/tps` su Folia).
+- Leggere un chunk già in memoria (es. `getBlockAt` in un ciclo) non è più segnalato come caricamento sincrono: serve
+  un'attesa o un caricamento reale sotto la ricerca.
 
 ### Diagnosi più precisa nell'indicare il difetto
 - La causa principale, quando un punto del codice pesa almeno metà del problema, riporta anche plugin e metodo.

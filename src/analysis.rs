@@ -235,6 +235,8 @@ struct FrameInfo {
     entity: Option<u32>,
     block_entity: Option<u32>,
     bucket: &'static str,
+    chunk_lookup: bool,
+    chunk_wait: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -246,6 +248,7 @@ struct State {
     event_caller: Option<u32>,
     owner_frame: Option<u32>,
     unknown_frame: Option<u32>,
+    chunk_lookup: bool,
     entered: bool,
 }
 
@@ -399,6 +402,8 @@ pub fn analyze(p: &Profile) -> Analysis {
                 entity: patterns::entity_type(n).map(|s| strings.id(&s)),
                 block_entity: patterns::block_entity_type(n).map(|s| strings.id(&s)),
                 bucket: patterns::package_bucket(&n.class),
+                chunk_lookup: patterns::is_chunk_lookup(n),
+                chunk_wait: patterns::is_chunk_wait(n),
             })
         })
         .collect();
@@ -417,6 +422,7 @@ pub fn analyze(p: &Profile) -> Analysis {
             event_caller: None,
             owner_frame: None,
             unknown_frame: None,
+            chunk_lookup: false,
             entered: false,
         });
     }
@@ -456,6 +462,10 @@ pub fn analyze(p: &Profile) -> Analysis {
 
         let info = node_frame[id as usize];
         let mut own_cat = info.cat;
+        if st.chunk_lookup && info.chunk_wait && src.is_none() {
+            own_cat = Some(Cat::ChunkLoadSync);
+        }
+        let chunk_lookup = info.chunk_lookup || (st.chunk_lookup && src.is_none());
         if let (Some(oc), Some(pc)) = (own_cat, st.cat) {
             let sticky_parent = matches!(
                 pc,
@@ -693,6 +703,7 @@ pub fn analyze(p: &Profile) -> Analysis {
                 event_caller,
                 owner_frame,
                 unknown_frame,
+                chunk_lookup,
                 entered: false,
             });
         }

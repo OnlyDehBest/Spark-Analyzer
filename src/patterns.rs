@@ -589,13 +589,7 @@ pub fn categorize(node: &Node) -> Option<Cat> {
             | "ServerChunkManager"
             | "ServerChunkLoadingManager",
             m,
-        ) if m.starts_with("getChunk")
-            || m == "getChunkAtImmediately"
-            || m == "getChunkAtIfLoadedMainThread"
-            || m == "syncLoad"
-            || m == "getChunkBlocking"
-            || m == "getChunkFutureMainThread" =>
-        {
+        ) if m == "syncLoad" || m == "getChunkBlocking" => {
             return Some(Cat::ChunkLoadSync);
         }
         (
@@ -635,9 +629,6 @@ pub fn categorize(node: &Node) -> Option<Cat> {
             if m.contains("Track") || m == "newTrackerTick" =>
         {
             return Some(Cat::EntityTracking);
-        }
-        ("CraftWorld" | "CraftChunk", m) if m.starts_with("getChunkAt") || m == "loadChunk" => {
-            return Some(Cat::ChunkLoadSync);
         }
         ("ServerChunkCache" | "ChunkProviderServer" | "ServerChunkManager", m)
             if m == "tickChunks" || m.starts_with("tickChunk") =>
@@ -1010,6 +1001,23 @@ pub fn is_wait_helper(node: &Node) -> bool {
             | "awaitTasks"
     ) && method != "pollTask"
         && method != "runAllTasks"
+}
+
+pub fn is_chunk_lookup(node: &Node) -> bool {
+    let method = &*node.method;
+    match node.simple_class() {
+        "ServerChunkCache"
+        | "ChunkProviderServer"
+        | "ServerChunkManager"
+        | "ServerChunkLoadingManager" => method.starts_with("getChunk"),
+        "CraftWorld" | "CraftChunk" => method.starts_with("getChunkAt") || method == "loadChunk",
+        _ => false,
+    }
+}
+
+pub fn is_chunk_wait(node: &Node) -> bool {
+    matches!(&*node.method, "managedBlock" | "syncLoad")
+        || is_blocking_frame(&node.class, &node.method)
 }
 
 pub fn is_server_loop(node: &Node) -> bool {
